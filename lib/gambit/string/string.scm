@@ -2,7 +2,7 @@
 
 ;;; File: "string.scm"
 
-;;; Copyright (c) 1994-2022 by Marc Feeley, All Rights Reserved.
+;;; Copyright (c) 1994-2026 by Marc Feeley, All Rights Reserved.
 
 ;;;============================================================================
 
@@ -422,7 +422,7 @@
    (end2   (index-range-incl start2 (string-length s2)) (string-length s2)))
 
   (let* ((len (fx- end2 start2))
-	 (limit (fx- end1 len)))
+         (limit (fx- end1 len)))
     (let loop1 ((i start1))
       (and (fx<= i limit)
            (let loop2 ((j (fx- len 1)))
@@ -443,7 +443,7 @@
    (end2   (index-range-incl start2 (string-length s2)) (string-length s2)))
 
   (let* ((len (fx- end2 start2))
-	 (limit (fx- end1 len)))
+         (limit (fx- end1 len)))
     (let loop1 ((i start1))
       (and (fx<= i limit)
            (let loop2 ((j (fx- len 1)))
@@ -708,26 +708,66 @@
 
   (include "~~lib/gambit/prim/prim#.scm") ;; map fx+ to ##fx+, etc
 
-  (let loop ((i start)
-             (len 0))
+  (declare (not interrupts-enabled))
+
+  (let loop ((len 0)
+             (i start)
+             (u8vect u8vect)
+             (end end))
     (if (fx< i end)
         (let ((b0 (u8vector-ref u8vect i)))
+          (declare (interrupts-enabled))
           (cond ((fx< b0 #x80)
                  ;; 1 byte encoding (ASCII)
-                 (loop (fx+ i 1)
-                       (fx+ len 1)))
+                 (let ((i (fx+ i 1)))
+                   (if (fx< i end)
+                       (let ((b1 (u8vector-ref u8vect i)))
+                         (if (fx< b1 #x80)
+                             (let ((i (fx+ i 1)))
+                               (if (fx< i end)
+                                   (let ((b2 (u8vector-ref u8vect i)))
+                                     (if (fx< b2 #x80)
+                                         (let ((i (fx+ i 1)))
+                                           (if (fx< i end)
+                                               (let ((b3 (u8vector-ref u8vect i)))
+                                                 (if (fx< b3 #x80)
+                                                     (loop (fx+ len 4)
+                                                           (fx+ i 1)
+                                                           u8vect
+                                                           end)
+                                                     (loop (fx+ len 3)
+                                                           i
+                                                           u8vect
+                                                           end)))
+                                               (fx+ len 3)))
+                                         (loop (fx+ len 2)
+                                               i
+                                               u8vect
+                                               end)))
+                                   (fx+ len 2)))
+                             (loop (fx+ len 1)
+                                   i
+                                   u8vect
+                                   end)))
+                       (fx+ len 1))))
                 ((fx< b0 #xe0)
                  ;; 2 byte encoding or invalid encoding
-                 (loop (fx+ i 2)
-                       (fx+ len 1)))
+                 (loop (fx+ len 1)
+                       (fx+ i 2)
+                       u8vect
+                       end))
                 ((fx< b0 #xf0)
                  ;; 3 byte encoding or invalid encoding
-                 (loop (fx+ i 3)
-                       (fx+ len 1)))
+                 (loop (fx+ len 1)
+                       (fx+ i 3)
+                       u8vect
+                       end))
                 (else
                  ;; 4 byte encoding or invalid encoding
-                 (loop (fx+ i 4)
-                       (fx+ len 1)))))
+                 (loop (fx+ len 1)
+                       (fx+ i 4)
+                       u8vect
+                       end))))
         (if (fx> i end)
             0 ;; invalid or truncated encoding
             len))))
@@ -746,17 +786,80 @@
   (let* ((len (##utf8->string-length u8vect start end))
          (result (make-string len)))
     (if (fx= len (fx- end start))
-        (let loop1 ((i 0))
-          (if (fx< i len)
-              (begin
-                (string-set!
-                 result
-                 i
-                 (integer->char
-                  (u8vector-ref u8vect (fx+ start i))))
-                (loop1 (fx+ i 1)))
-              result))
-        (let loop2 ((i start)
+        (if (fx= start 0)
+            (let loop1 ((i (fx- len 1)))
+              (if (fx>= i 0)
+                  (begin
+                    (string-set!
+                     result
+                     i
+                     (integer->char (u8vector-ref u8vect i)))
+                    (let ((i (fx- i 1)))
+                      (if (fx>= i 0)
+                          (begin
+                            (string-set!
+                             result
+                             i
+                             (integer->char
+                              (u8vector-ref u8vect i)))
+                            (let ((i (fx- i 1)))
+                              (if (fx>= i 0)
+                                  (begin
+                                    (string-set!
+                                     result
+                                     i
+                                     (integer->char
+                                      (u8vector-ref u8vect i)))
+                                    (let ((i (fx- i 1)))
+                                      (if (fx>= i 0)
+                                          (begin
+                                            (string-set!
+                                             result
+                                             i
+                                             (integer->char
+                                              (u8vector-ref u8vect i)))
+                                            (loop1 (fx- i 1)))
+                                          result)))
+                                  result)))
+                          result)))
+                  result))
+            (let loop2 ((i (fx- len 1)))
+              (if (fx>= i 0)
+                  (begin
+                    (string-set!
+                     result
+                     i
+                     (integer->char (u8vector-ref u8vect (fx+ start i))))
+                    (let ((i (fx- i 1)))
+                      (if (fx>= i 0)
+                          (begin
+                            (string-set!
+                             result
+                             i
+                             (integer->char
+                              (u8vector-ref u8vect (fx+ start i))))
+                            (let ((i (fx- i 1)))
+                              (if (fx>= i 0)
+                                  (begin
+                                    (string-set!
+                                     result
+                                     i
+                                     (integer->char
+                                      (u8vector-ref u8vect (fx+ start i))))
+                                    (let ((i (fx- i 1)))
+                                      (if (fx>= i 0)
+                                          (begin
+                                            (string-set!
+                                             result
+                                             i
+                                             (integer->char
+                                              (u8vector-ref u8vect (fx+ start i))))
+                                            (loop2 (fx- i 1)))
+                                          result)))
+                                  result)))
+                          result)))
+                  result)))
+        (let loop3 ((i start)
                     (j 0))
           (if (fx< i end)
               (if (fx< j len) ;; account for u8vect mutation by other thread
@@ -767,7 +870,7 @@
                             result
                             j
                             (integer->char b0))
-                           (loop2 (fx+ i 1)
+                           (loop3 (fx+ i 1)
                                   (fx+ j 1)))
                           ((fx< b0 #xc2)
                            (invalid-utf8))
@@ -789,7 +892,7 @@
                                     result
                                     j
                                     (integer->char n))
-                                   (loop2 (fx+ i 2)
+                                   (loop3 (fx+ i 2)
                                           (fx+ j 1)))
                                  (invalid-utf8))))
                           ((fx< b0 #xf0)
@@ -821,7 +924,7 @@
                                     result
                                     j
                                     (integer->char n))
-                                   (loop2 (fx+ i 3)
+                                   (loop3 (fx+ i 3)
                                           (fx+ j 1)))
                                  (invalid-utf8))))
                           ((fx< b0 #xf5)
@@ -858,7 +961,7 @@
                                     result
                                     j
                                     (integer->char n))
-                                   (loop2 (fx+ i 4)
+                                   (loop3 (fx+ i 4)
                                           (fx+ j 1)))
                                  (invalid-utf8))))
                           (else
