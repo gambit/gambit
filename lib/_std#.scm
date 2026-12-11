@@ -1260,7 +1260,12 @@ end-of-code
                                              vect)))
                                        (,prim-make-vect i))))
 
-                           (vect-map-1 0))
+                           (if (or (##eq? proc (standard values))
+                                   (##eq? proc (primitive values))
+                                   (##eq? proc (standard identity))
+                                   (##eq? proc (primitive identity)))
+                               (,prim-vect-copy x)
+                               (vect-map-1 0)))
 
                          (define (vect-map-n len rev-x-y)
 
