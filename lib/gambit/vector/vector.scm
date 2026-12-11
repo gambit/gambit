@@ -733,14 +733,121 @@
           (vector-set! new-vec i new-val))
         (make-vector (vector-length vec)))))
 
-(define bytevector?        u8vector?)
-(define make-bytevector    make-u8vector)
-(define bytevector         u8vector)
-(define bytevector-length  u8vector-length)
-(define bytevector-u8-ref  u8vector-ref)
-(define bytevector-u8-set! u8vector-set!)
-(define bytevector-copy    u8vector-copy)
-(define bytevector-copy!   u8vector-copy!)
-(define bytevector-append  u8vector-append)
+;; R7RS bytevectors
+
+(define-prim&proc (bytevector? (x object))
+  (primitive (u8vector? x)))
+
+(define-primitive (bytevector elems ...)
+  (primitive (list->u8vector elems)))
+
+(define-procedure (bytevector (elems exact-unsigned-int8) ...)
+  (let loop1 ((x elems) (n 0))
+    (if (pair? x)
+        (loop1 (cdr x) (fx+ n 1))
+        (let ((bytevect (primitive (make-u8vector n))))
+          (let loop2 ((x elems) (i 0))
+            (if (pair? x)
+                (let ((elem (car x)))
+                  (macro-force-vars (elem)
+                    (macro-check-exact-unsigned-int8 elem (fx+ i 1) ((%procedure%) . elems)
+                      (begin
+                        (primitive (u8vector-set! bytevect i elem))
+                        (loop2 (cdr x) (fx+ i 1))))))
+                bytevect))))))
+
+(define-prim&proc (make-bytevector (k index)
+                                   (fill exact-unsigned-int8
+                                         0))
+  (primitive (make-u8vector k fill)))
+
+(define-primitive (make-bytevector-small (k index)
+                                         (fill exact-unsigned-int8
+                                               0))
+  (primitive (make-u8vector k fill)))
+
+(define-prim&proc (bytevector-length (bytevector u8vector))
+  (primitive (u8vector-length bytevector)))
+
+(define-prim&proc (bytevector-u8-ref (bytevector u8vector)
+                                     (k (index-range
+                                         0
+                                         (u8vector-length bytevector))))
+  (primitive (u8vector-ref bytevector k)))
+
+(define-prim&proc (bytevector-u8-set! (bytevector (and u8vector mutable))
+                                      (k (index-range
+                                          0
+                                          (u8vector-length bytevector)))
+                                      (u8value exact-unsigned-int8))
+  (primitive (u8vector-set! bytevector k u8value))
+  (void))
+
+(define-prim&proc (bytevector-copy (bytevector u8vector)
+                                   (start (index-range-incl
+                                           0
+                                           (u8vector-length bytevector))
+                                          0)
+                                   (end (index-range-incl
+                                         start
+                                         (u8vector-length bytevector))
+                                        (u8vector-length bytevector)))
+  (primitive (u8vector-copy bytevector start end)))
+
+(define-primitive (bytevector-copy!
+                   dst-bytevector
+                   dst-start
+                   src-bytevector
+                   (src-start object
+                              0)
+                   (src-end object
+                            (u8vector-length src-bytevector)))
+  (primitive
+   (u8vector-copy!
+    dst-bytevector
+    dst-start
+    src-bytevector
+    src-start
+    src-end)))
+
+(define-procedure (bytevector-copy!
+                   (dst-bytevector (and u8vector mutable))
+                   (dst-start (index-range-incl
+                               0
+                               (u8vector-length dst-bytevector)))
+                   (src-bytevector u8vector)
+                   (src-start (index-range-incl
+                               0
+                               (u8vector-length src-bytevector))
+                              0)
+                   (src-end (index-range-incl
+                             src-start
+                             (u8vector-length src-bytevector))
+                            (u8vector-length src-bytevector)))
+  (if (fx> (fx- src-end src-start)
+           (fx- (u8vector-length dst-bytevector) dst-start))
+      ((primitive raise-range-exception)
+       '(2 . dst-start)
+       (%procedure%)
+       dst-bytevector
+       dst-start
+       src-bytevector
+       %src-start ;; use % to refer to possible absent param
+       %src-end)  ;; use % to refer to possible absent param
+      (begin
+        (primitive
+         (u8vector-copy!
+          dst-bytevector
+          dst-start
+          src-bytevector
+          src-start
+          src-end))
+        (void))))
+
+(define-prim&proc (bytevector-append bytevector ...)
+  (primitive (u8vector-concatenate bytevector (macro-deleted-obj))))
+
+(define-primitive (bytevector-in-bounds? bytevector i)
+  (primitive (u8vector-in-bounds? bytevector i)))
 
 ;;;============================================================================

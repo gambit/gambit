@@ -394,7 +394,6 @@
     (define prim-vect->list        (sym "##" name '->list))
     (define prim-list->vect        (sym '##list-> name))
     (define prim-vect-copy         (sym "##" name '-copy))
-    (define prim-vect-copy-small   (sym "##" name '-copy-small))
     (define prim-vect-copy!        (sym "##" name '-copy!))
     (define prim-vect-delete       (sym "##" name '-delete))
     (define prim-vect-delete-small (sym "##" name '-delete-small))
@@ -404,7 +403,6 @@
     (define prim-vect-insert-small (sym "##" name '-insert-small))
     (define prim-vect-fill!        (sym "##" name '-fill!))
     (define prim-subvect           (sym '##sub name))
-    (define prim-subvect-small     (sym '##sub name '-small))
     (define prim-vect-append       (sym "##" name '-append))
     (define prim-vect-concatenate  (sym "##" name '-concatenate))
     (define prim-subvect-move!     (sym '##sub name '-move!))
@@ -424,7 +422,7 @@
     (define vect-set!-fixnum       (sym name '-set!-fixnum))
     (define vect-set               (sym name '-set))
     (define vect-set-small         (sym name '-set-small))
-    (define vect-sort!              (sym name '-sort!))
+    (define vect-sort!             (sym name '-sort!))
     (define vect-sort              (sym name '-sort))
     (define vect-swap!             (sym name '-swap!))
     (define vect->list             (sym name '->list))
@@ -432,7 +430,6 @@
     (define vect->string           (sym name '->string))
     (define string->vect           (sym 'string-> name))
     (define vect-copy              (sym name '-copy))
-    (define vect-copy-small        (sym name '-copy-small))
     (define vect-copy!             (sym name '-copy!))
     (define vect-delete            (sym name '-delete))
     (define vect-delete-small      (sym name '-delete-small))
@@ -440,7 +437,6 @@
     (define vect-insert-small      (sym name '-insert-small))
     (define vect-fill!             (sym name '-fill!))
     (define subvect                (sym 'sub name))
-    (define subvect-small          (sym 'sub name '-small))
     (define vect-append            (sym name '-append))
     (define vect-concatenate       (sym name '-concatenate))
     (define subvect-move!          (sym 'sub name '-move!))
@@ -853,9 +849,6 @@
                   end
                   (,prim-make-vect (fxmax (fx- end start) 0))
                   0))
-
-               (define-primitive (,subvect-small ,name start end)
-                 (,prim-subvect ,name start end))
 
                (define-procedure (,subvect
                                   (,name ,name)
