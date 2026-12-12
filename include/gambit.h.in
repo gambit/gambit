@@ -8764,10 +8764,10 @@ ___EXP_DATA(___symkey_struct,key)={(___FAKEWORD)prevkey,(___FAKEWORD)str,0,0,0 _
 
 #define ___BEGIN_NEW_SYM_GLO
 #define ___DEF_NEW_SYM_GLO_SUP(prevsym,sym,str,hash,glo) \
-___EXP_DATA(___glo_struct,glo) = {___UNB2, ___FIX(hash), 0}; \
+___EXP_DATA(___glo_struct,glo) = {___FIX(hash), ___UNB2, 0}; \
 ___EXP_DATA(___symkey_struct,sym)={(___FAKEWORD)prevsym,(___FAKEWORD)str,0,0,(___FAKEWORD)&glo ___PADDING};
 #define ___DEF_NEW_SYM_GLO(prevsym,sym,str,hash,glo) \
-___EXP_DATA(___glo_struct,glo) = {___UNB1, ___FIX(hash), 0}; \
+___EXP_DATA(___glo_struct,glo) = {___FIX(hash), ___UNB1, 0}; \
 ___EXP_DATA(___symkey_struct,sym)={(___FAKEWORD)prevsym,(___FAKEWORD)str,0,0,(___FAKEWORD)&glo ___PADDING};
 #define ___END_NEW_SYM_GLO(prevsym,prevkey)___LINKFILE_DESCR(prevsym,prevkey)
 
@@ -10724,8 +10724,8 @@ typedef ___FAKEWORD ___symkey_struct[5+___PADDING_SIZE];
 
 typedef struct ___glo_struct
   {
-    ___WORD val;
     ___WORD prm;
+    ___WORD val;
     struct ___glo_struct* next;
   } ___glo_struct;
 
