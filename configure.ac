@@ -553,13 +553,18 @@ fi
 
 AC_ARG_ENABLE(inline-jumps,
               AS_HELP_STRING([--enable-inline-jumps],
-                             [generate inline code for jumps (default is NO)]),
+                             [generate inline code for jumps (default depends on platform)]),
               ENABLE_INLINE_JUMPS=$enableval,
-              ENABLE_INLINE_JUMPS=no)
+              ENABLE_INLINE_JUMPS=default)
 
 if test "$ENABLE_INLINE_JUMPS" = yes; then
   AC_DEFINE([___INLINE_JUMPS],[],[Enable inlining of jumps])
   DEFS_OBJ_DYN_LIB_EXE="$DEFS_OBJ_DYN_LIB_EXE -D___INLINE_JUMPS"
+else
+if test "$ENABLE_INLINE_JUMPS" = no; then
+  AC_DEFINE([___DONT_INLINE_JUMPS],[],[Disable inlining of jumps])
+  DEFS_OBJ_DYN_LIB_EXE="$DEFS_OBJ_DYN_LIB_EXE -D___DONT_INLINE_JUMPS"
+fi
 fi
 
 ###############################################################################

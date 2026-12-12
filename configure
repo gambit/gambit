@@ -1791,7 +1791,8 @@ Optional Features:
                           default)
   --enable-lowlevel-exec  build system so C and machine code can be mixed
                           (default is NO)
-  --enable-inline-jumps   generate inline code for jumps (default is NO)
+  --enable-inline-jumps   generate inline code for jumps (default depends on
+                          platform)
   --enable-trust-c-tco    trust C compiler does TCO properly (default is NO)
   --enable-gcc-opts       use expensive GCC optimizations (default is NO)
   --enable-gnu-gcc-specific-options
@@ -5175,7 +5176,7 @@ fi
 if test "${enable_inline_jumps+set}" = set; then :
   enableval=$enable_inline_jumps; ENABLE_INLINE_JUMPS=$enableval
 else
-  ENABLE_INLINE_JUMPS=no
+  ENABLE_INLINE_JUMPS=default
 fi
 
 
@@ -5184,6 +5185,13 @@ if test "$ENABLE_INLINE_JUMPS" = yes; then
 $as_echo "#define ___INLINE_JUMPS /**/" >>confdefs.h
 
   DEFS_OBJ_DYN_LIB_EXE="$DEFS_OBJ_DYN_LIB_EXE -D___INLINE_JUMPS"
+else
+if test "$ENABLE_INLINE_JUMPS" = no; then
+
+$as_echo "#define ___DONT_INLINE_JUMPS /**/" >>confdefs.h
+
+  DEFS_OBJ_DYN_LIB_EXE="$DEFS_OBJ_DYN_LIB_EXE -D___DONT_INLINE_JUMPS"
+fi
 fi
 
 ###############################################################################

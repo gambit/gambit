@@ -1438,8 +1438,9 @@
 #endif
 #else
 #ifndef ___DONT_INLINE_JUMPS
-#if __llvm__ || __clang__
-#define ___DONT_INLINE_JUMPS
+/* Choose to inline jumps by default on clang and gcc */
+#if __clang__ || ___GNUC_VERSION
+#define ___INLINE_JUMPS
 #endif
 #endif
 #endif
