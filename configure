@@ -1793,7 +1793,8 @@ Optional Features:
                           (default is NO)
   --enable-inline-jumps   generate inline code for jumps (default depends on
                           platform)
-  --enable-trust-c-tco    trust C compiler does TCO properly (default is NO)
+  --enable-trust-c-tco    trust C compiler does TCO properly (default depends
+                          on C compiler)
   --enable-gcc-opts       use expensive GCC optimizations (default is NO)
   --enable-gnu-gcc-specific-options
                           use GNU GCC specific options (default is YES)
@@ -5203,7 +5204,7 @@ fi
 if test "${enable_trust_c_tco+set}" = set; then :
   enableval=$enable_trust_c_tco; ENABLE_TRUST_C_TCO=$enableval
 else
-  ENABLE_TRUST_C_TCO=no
+  ENABLE_TRUST_C_TCO=default
 fi
 
 
@@ -5212,6 +5213,13 @@ if test "$ENABLE_TRUST_C_TCO" = yes; then
 $as_echo "#define ___TRUST_C_TCO /**/" >>confdefs.h
 
   DEFS_OBJ_DYN_LIB_EXE="$DEFS_OBJ_DYN_LIB_EXE -D___TRUST_C_TCO"
+else
+if test "$ENABLE_TRUST_C_TCO" = no; then
+
+$as_echo "#define ___DONT_TRUST_C_TCO /**/" >>confdefs.h
+
+  DEFS_OBJ_DYN_LIB_EXE="$DEFS_OBJ_DYN_LIB_EXE -D___DONT_TRUST_C_TCO"
+fi
 fi
 
 ###############################################################################
@@ -17856,46 +17864,6 @@ $as_echo "$as_me:
 #**************************************************************************
 #])
 #  fi
-
-  if test "$C_COMP_LLVM" != yes -a "x$DASH_foptimize_sibling_calls" != "x" -a "$ENABLE_TRUST_C_TCO" != yes; then
-
-    { $as_echo "$as_me:${as_lineno-$LINENO}:
-**************************************************************************
-***                                                                    ***
-*** The GNU GCC compiler that is being used supports the command line  ***
-*** option \"-foptimize-sibling-calls\" so it probably supports TCO      ***
-*** sufficiently well to allow the use of the \"--enable-trust-c-tco\"   ***
-*** configure option, which was not specified to the configure script. ***
-*** The Gambit system will compile correctly but the executables may   ***
-*** run slower than when \"--enable-trust-c-tco\" is specified.  One way ***
-*** to check if \"--enable-trust-c-tco\" works is to try that option and ***
-*** then see if there is a segmentation violation (stack overflow)     ***
-*** when the system is built with a \"make\".  If the build completes    ***
-*** without error, specifically the last phase of the \"make\" that      ***
-*** builds the modules, then it is very likely that C TCO can be       ***
-*** trusted.                                                           ***
-***                                                                    ***
-**************************************************************************
-" >&5
-$as_echo "$as_me:
-**************************************************************************
-***                                                                    ***
-*** The GNU GCC compiler that is being used supports the command line  ***
-*** option \"-foptimize-sibling-calls\" so it probably supports TCO      ***
-*** sufficiently well to allow the use of the \"--enable-trust-c-tco\"   ***
-*** configure option, which was not specified to the configure script. ***
-*** The Gambit system will compile correctly but the executables may   ***
-*** run slower than when \"--enable-trust-c-tco\" is specified.  One way ***
-*** to check if \"--enable-trust-c-tco\" works is to try that option and ***
-*** then see if there is a segmentation violation (stack overflow)     ***
-*** when the system is built with a \"make\".  If the build completes    ***
-*** without error, specifically the last phase of the \"make\" that      ***
-*** builds the modules, then it is very likely that C TCO can be       ***
-*** trusted.                                                           ***
-***                                                                    ***
-**************************************************************************
-" >&6;}
-  fi
 
 
 fi

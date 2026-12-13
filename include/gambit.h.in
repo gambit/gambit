@@ -1445,6 +1445,19 @@
 #endif
 #endif
 
+#ifdef ___TRUST_C_TCO
+#ifdef ___DONT_TRUST_C_TCO
+#error "Define either ___TRUST_C_TCO or ___DONT_TRUST_C_TCO"
+#endif
+#else
+#ifndef ___DONT_TRUST_C_TCO
+/* Choose to inline jumps by default on clang and gcc */
+#if __clang__ || ___GNUC_VERSION >= 1500000
+#define ___TRUST_C_TCO
+#endif
+#endif
+#endif
+
 /*
  * Allow multiple Gambit VM instances or not?
  */

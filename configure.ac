@@ -574,13 +574,18 @@ fi
 
 AC_ARG_ENABLE(trust-c-tco,
               AS_HELP_STRING([--enable-trust-c-tco],
-                             [trust C compiler does TCO properly (default is NO)]),
+                             [trust C compiler does TCO properly (default depends on C compiler)]),
               ENABLE_TRUST_C_TCO=$enableval,
-              ENABLE_TRUST_C_TCO=no)
+              ENABLE_TRUST_C_TCO=default)
 
 if test "$ENABLE_TRUST_C_TCO" = yes; then
   AC_DEFINE([___TRUST_C_TCO],[],[Trust C compiler does TCO properly])
   DEFS_OBJ_DYN_LIB_EXE="$DEFS_OBJ_DYN_LIB_EXE -D___TRUST_C_TCO"
+else
+if test "$ENABLE_TRUST_C_TCO" = no; then
+  AC_DEFINE([___DONT_TRUST_C_TCO],[],[Trust C compiler does TCO properly])
+  DEFS_OBJ_DYN_LIB_EXE="$DEFS_OBJ_DYN_LIB_EXE -D___DONT_TRUST_C_TCO"
+fi
 fi
 
 ###############################################################################
@@ -4082,28 +4087,6 @@ if test "$C_COMP_GNUC" = yes; then
 #**************************************************************************
 #])
 #  fi
-
-  if test "$C_COMP_LLVM" != yes -a "x$DASH_foptimize_sibling_calls" != "x" -a "$ENABLE_TRUST_C_TCO" != yes; then
-
-    AC_MSG_NOTICE([
-**************************************************************************
-***                                                                    ***
-*** The GNU GCC compiler that is being used supports the command line  ***
-*** option "-foptimize-sibling-calls" so it probably supports TCO      ***
-*** sufficiently well to allow the use of the "--enable-trust-c-tco"   ***
-*** configure option, which was not specified to the configure script. ***
-*** The Gambit system will compile correctly but the executables may   ***
-*** run slower than when "--enable-trust-c-tco" is specified.  One way ***
-*** to check if "--enable-trust-c-tco" works is to try that option and ***
-*** then see if there is a segmentation violation (stack overflow)     ***
-*** when the system is built with a "make".  If the build completes    ***
-*** without error, specifically the last phase of the "make" that      ***
-*** builds the modules, then it is very likely that C TCO can be       ***
-*** trusted.                                                           ***
-***                                                                    ***
-**************************************************************************
-])
-  fi
 
 
 fi
