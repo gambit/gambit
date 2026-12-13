@@ -456,7 +456,7 @@
              (let ((j (- i targ-nb-non-reg-res)))
                (if (< j (targ-nb-gvm-regs))
                  (cons op (string-append "R" (number->string j)))
-                 (if (eq? op 'd-)
+                 (if (or (eq? op 'd-) (eq? op 'v-))
                    (let ((k (- j (targ-nb-gvm-regs))))
                      (list "D_F64"
                            (targ-unboxed-index->code k)))

@@ -2,7 +2,7 @@
 
 ;;; File: "_t-c-1.scm"
 
-;;; Copyright (c) 1994-2024 by Marc Feeley, All Rights Reserved.
+;;; Copyright (c) 1994-2026 by Marc Feeley, All Rights Reserved.
 
 (include "fixnum.scm")
 
@@ -1886,7 +1886,7 @@
   (targ-line)
 
   (targ-begin-cod targ-module-rd-res targ-module-wr-res
-                  "BEGIN_M_COD" 'md- 'mr- 'mw-
+                  "BEGIN_M_COD" #t
                   "BEGIN_M_HLBL" "DEF_M_HLBL_INTRO" "DEF_M_HLBL" "END_M_HLBL"
                   objs)
 
@@ -2084,7 +2084,7 @@
     (def "PH_LBL0" (caddr p))
 
     (targ-begin-cod rd-res wr-res
-                    "BEGIN_P_COD" 'pd- 'pr- 'pw-
+                    "BEGIN_P_COD" #f
                     "BEGIN_P_HLBL" "DEF_P_HLBL_INTRO" "DEF_P_HLBL" "END_P_HLBL"
                     (list obj))
 
@@ -2129,7 +2129,7 @@
 
     (targ-line)))
 
-(define (targ-begin-cod rd-res wr-res beg decl rd wr
+(define (targ-begin-cod rd-res wr-res beg mod?
                         beg-hlbl def-hlbl-intro def-hlbl end-hlbl objs)
   (let ((nb-res
          (max (stretchable-vector-length rd-res)
@@ -2148,21 +2148,23 @@
       (set! targ-in-macro-definition? #f)
       (targ-line))
 
-    (resource-set
-      decl
-      'd-
-      (lambda (i) (or (stretchable-vector-ref rd-res i)
-                      (stretchable-vector-ref wr-res i))))
+    (define (resource-defs drw?)
+      (resource-set
+       (if drw? (if mod? 'md- 'pd-) (if mod? 'mv- 'pv-))
+       (if drw? 'd- 'v-)
+       (lambda (i) (or (stretchable-vector-ref rd-res i)
+                       (stretchable-vector-ref wr-res i))))
+      (resource-set
+       (if drw? (if mod? 'mr- 'pr-) (if mod? 'mf- 'pf-))
+       (if drw? 'r- 'f-)
+       (lambda (i) (stretchable-vector-ref rd-res i)))
+      (resource-set
+       (if drw? (if mod? 'mw- 'pw-) (if mod? 'ms- 'ps-))
+       (if drw? 'w- 's-)
+       (lambda (i) (stretchable-vector-ref wr-res i))))
 
-    (resource-set
-      rd
-      'r-
-      (lambda (i) (stretchable-vector-ref rd-res i)))
-
-    (resource-set
-      wr
-      'w-
-      (lambda (i) (stretchable-vector-ref wr-res i)))
+    (resource-defs #t)
+    (resource-defs #f)
 
     (targ-code* (list beg))
 
@@ -2332,12 +2334,21 @@
         ((d-)          (two-heads "D_"        tail '()))
         ((r-)          (two-heads "R_"        tail '()))
         ((w-)          (two-heads "W_"        tail '()))
+        ((v-)          (two-heads "V_"        tail '()))
+        ((f-)          (two-heads "F_"        tail '()))
+        ((s-)          (two-heads "S_"        tail '()))
         ((md-)         (two-heads "MD_"       tail '()))
         ((mr-)         (two-heads "MR_"       tail '()))
         ((mw-)         (two-heads "MW_"       tail '()))
+        ((mv-)         (two-heads "MV_"       tail '()))
+        ((mf-)         (two-heads "MF_"       tail '()))
+        ((ms-)         (two-heads "MS_"       tail '()))
         ((pd-)         (two-heads "PD_"       tail '()))
         ((pr-)         (two-heads "PR_"       tail '()))
         ((pw-)         (two-heads "PW_"       tail '()))
+        ((pv-)         (two-heads "PV_"       tail '()))
+        ((pf-)         (two-heads "PF_"       tail '()))
+        ((ps-)         (two-heads "PS_"       tail '()))
         ((c-lbl-)      (two-heads "C_LBL_"    tail '()))
         ((c-obj-)      (two-heads "C_OBJ_"    tail '()))
         ((psr)         (two-heads "PSR"       tail '()))
