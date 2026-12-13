@@ -2958,6 +2958,7 @@
   (define **set-car!-sym (string->canonical-symbol "##set-car!"))
   (define **set-cdr!-sym (string->canonical-symbol "##set-cdr!"))
   (define **procedure?-sym (string->canonical-symbol "##procedure?"))
+  (define **fx+-sym (string->canonical-symbol "##fx+"))
 
   (define (setup-c...r-primitive pattern)
 
@@ -3087,6 +3088,231 @@
   (define (setup-set-c...r!-primitives)
     (setup-set-c...r!-primitive 0)  ; set-car!
     (setup-set-c...r!-primitive 1)) ; set-cdr!
+
+  (define (make-length-expander unsafe?)
+    (lambda (ptree oper args generate-call check-run-time-binding)
+      (let* ((source
+              (node-source ptree))
+             (env
+              (node-env ptree))
+             (env2
+              (add-proper-tail-calls env))
+             (vars
+              (gen-temp-vars source args))
+             (lst-var
+              (car vars))
+             (loop-var
+              (new-temp-variable source 'loop))
+             (lst1-var
+              (new-temp-variable source 'lst1))
+             (n-var
+              (new-temp-variable source 'n)))
+
+        (define (gen-main-loop)
+          (new-call source env2
+            (new-prc source env
+              #f
+              #f
+              (list loop-var)
+              '()
+              #f
+              #f
+              (new-call source env2
+                (new-ref source env
+                  loop-var)
+                (list (new-ref source env
+                        lst-var)
+                      (new-cst source env
+                        0))))
+            (list (new-prc source env
+                    #f
+                    #f
+                    (list lst1-var n-var)
+                    '()
+                    #f
+                    #f
+                    (new-tst source env
+                      (gen-call-prim-vars-notsafe source env
+                        **pair?-sym
+                        (list lst1-var))
+                      (new-call source env2
+                        (new-ref source env
+                          loop-var)
+                        (list (gen-call-prim-vars-notsafe source env
+                                **cdr-sym
+                                (list lst1-var))
+                              (gen-call-prim-notsafe source env
+                                **fx+-sym
+                                (list (new-ref source env
+                                        n-var)
+                                      (new-cst source env
+                                        1)))))
+                      (if (and (not unsafe?) (safe? env))
+                        (new-tst source env
+                          (gen-call-prim-vars-notsafe source env
+                            **null?-sym
+                            (list lst1-var))
+                          (new-ref source env
+                            n-var)
+                          (new-cst source env
+                            false-object))
+                        (new-ref source env
+                          n-var)))))))
+
+        (define (gen-length)
+          (if (and (not unsafe?) (safe? env))
+            (new-disj source env
+              (gen-main-loop)
+              (generate-call vars
+                             (not check-run-time-binding)))
+            (gen-main-loop)))
+
+        (gen-prc source env
+          vars
+          (if check-run-time-binding
+            (new-tst source env
+              (check-run-time-binding)
+              (gen-length)
+              (generate-call vars
+                             (not check-run-time-binding)))
+            (gen-length))))))
+
+  (define (make-append-expander unsafe?)
+    (lambda (ptree oper args generate-call check-run-time-binding)
+      (and (= (length args) 2)
+           (let* ((source
+                   (node-source ptree))
+                  (env
+                   (node-env ptree))
+                  (env2
+                   (add-proper-tail-calls env))
+                  (vars
+                   (gen-temp-vars source args))
+                  (lst1-var
+                   (car vars))
+                  (lst2-var
+                   (cadr vars))
+                  (result-var
+                   (new-temp-variable source 'result))
+                  (loop-var
+                   (new-temp-variable source 'loop))
+                  (last-var
+                   (new-temp-variable source 'last))
+                  (tail-var
+                   (new-temp-variable source 'tail))
+                  (next-var
+                   (new-temp-variable source 'next)))
+
+             (define (gen-main-loop)
+               (new-tst source env
+                 (gen-call-prim-vars-notsafe source env
+                   **pair?-sym
+                   (list lst1-var))
+                 (new-call source env
+                   (gen-prc source env
+                     (list result-var)
+                     (if (and (not unsafe?) (safe? env))
+                       (new-disj source env
+                         (gen-copy-loop)
+                         (generate-call vars
+                                        (not check-run-time-binding)))
+                       (gen-copy-loop)))
+                   (list (gen-call-prim-notsafe source env
+                           **cons-sym
+                           (list (gen-call-prim-vars-notsafe source env
+                                   **car-sym
+                                   (list lst1-var))
+                                 (new-cst source env
+                                   '())))))
+                 (if (and (not unsafe?) (safe? env))
+                   (new-tst source env
+                     (gen-call-prim-vars-notsafe source env
+                       **null?-sym
+                       (list lst1-var))
+                     (new-ref source env
+                       lst2-var)
+                     (generate-call vars
+                                    (not check-run-time-binding)))
+                   (new-ref source env
+                     lst2-var))))
+
+             (define (gen-copy-loop)
+               (new-call source env2
+                 (new-prc source env
+                   #f
+                   #f
+                   (list loop-var)
+                   '()
+                   #f
+                   #f
+                   (new-call source env2
+                     (new-ref source env
+                       loop-var)
+                     (list (new-ref source env
+                             result-var)
+                           (gen-call-prim-vars-notsafe source env
+                             **cdr-sym
+                             (list lst1-var)))))
+                 (list (new-prc source env
+                         #f
+                         #f
+                         (list last-var tail-var)
+                         '()
+                         #f
+                         #f
+                         (new-tst source env
+                           (gen-call-prim-vars-notsafe source env
+                             **pair?-sym
+                             (list tail-var))
+                           (new-call source env
+                             (gen-prc source env
+                               (list next-var)
+                               (new-seq source env
+                                 (gen-call-prim-vars-notsafe source env
+                                   **set-cdr!-sym
+                                   (list last-var next-var))
+                                 (new-call source env2
+                                   (new-ref source env
+                                     loop-var)
+                                   (list (new-ref source env
+                                           next-var)
+                                         (gen-call-prim-vars-notsafe source env
+                                           **cdr-sym
+                                           (list tail-var))))))
+                             (list (gen-call-prim-notsafe source env
+                                     **cons-sym
+                                     (list (gen-call-prim-vars-notsafe source env
+                                             **car-sym
+                                             (list tail-var))
+                                           (new-cst source env
+                                             '())))))
+                           (if (and (not unsafe?) (safe? env))
+                             (new-tst source env
+                               (gen-call-prim-vars-notsafe source env
+                                 **null?-sym
+                                 (list tail-var))
+                               (gen-finish)
+                               (new-cst source env
+                                 false-object))
+                             (gen-finish)))))))
+
+             (define (gen-finish)
+               (new-seq source env
+                 (gen-call-prim-vars-notsafe source env
+                   **set-cdr!-sym
+                   (list last-var lst2-var))
+                 (new-ref source env
+                   result-var)))
+
+             (gen-prc source env
+               vars
+               (if check-run-time-binding
+                 (new-tst source env
+                   (check-run-time-binding)
+                   (gen-main-loop)
+                   (generate-call vars
+                                  (not check-run-time-binding)))
+                 (gen-main-loop)))))))
 
   (define (make-assq-memq-expander prim unsafe?)
     (lambda (ptree oper args generate-call check-run-time-binding)
@@ -3399,6 +3625,10 @@
   (setup-c...r-primitives)
   (setup-set-c...r!-primitives)
 
+  (def-exp "length"     (make-length-expander #f))
+  (def-exp "##length"   (make-length-expander #t))
+  (def-exp "append"     (make-append-expander #f))
+  (def-exp "##append"   (make-append-expander #t))
   (def-exp "assq"       (make-assq-memq-expander 'assq #f))
   (def-exp "##assq"     (make-assq-memq-expander 'assq #t))
   (def-exp "assv"       (make-assq-memq-expander 'assv #f))
