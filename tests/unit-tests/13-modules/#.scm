@@ -31,7 +31,7 @@
     (for-each
      (lambda (call behavior1 behavior2)
        (if (not (equal? behavior1 behavior2))
-           (##failed-check
+           (##failed-test
             (string-append
              (object->string call)
              " in "

@@ -1,0 +1,35 @@
+(include "#.scm")
+
+(check-same-behavior
+ ("" "##" "~~lib/gambit/prim/bytevector#.scm")
+ 
+ ;; Gambit
+ 
+ (bytevector-length (make-bytevector 5))
+ (make-bytevector 5 9)
+
+ (bytevector)
+ (bytevector 1)
+ (bytevector 1 2)
+ (bytevector 1 2 3)
+ (bytevector-append)
+ (bytevector-append '#u8(1))
+ (bytevector-append '#u8(1) '#u8(2))
+ (bytevector-append '#u8(1) '#u8(2) '#u8(3))
+ (bytevector-copy '#u8(1 2 3 4 5))
+ (bytevector-copy '#u8(1 2 3 4 5) 1)
+ (bytevector-copy '#u8(1 2 3 4 5) 1 3)
+ (let ((x (bytevector 1 2 3 4)) (y (bytevector 6 7 8 9 0)))
+   (bytevector-copy! y 1 x)
+   y)
+ (let ((x (bytevector 1 2 3 4)) (y (bytevector 6 7 8 9 0)))
+   (bytevector-copy! y 1 x 2)
+   y)
+ (let ((x (bytevector 1 2 3 4)) (y (bytevector 6 7 8 9 0)))
+   (bytevector-copy! y 1 x 2 3)
+   y)
+ (bytevector-length '#u8(1 2 3 4 5))
+ (bytevector-u8-ref '#u8(1 2 3 4 5) 2)
+ (let ((x (bytevector 1 2 3 4 5))) (bytevector-u8-set! x 2 99) x)
+ (bytevector? '#u8(1 2 3))
+ (bytevector? 123))

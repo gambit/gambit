@@ -2,7 +2,7 @@
 
 ;;; File: "bytevector.sld"
 
-;;; Copyright (c) 1994-2021 by Marc Feeley, All Rights Reserved.
+;;; Copyright (c) 1994-2026 by Marc Feeley, All Rights Reserved.
 
 ;;;============================================================================
 
@@ -16,15 +16,15 @@
 
 ;; r7rs
 
-;;UNIMPLEMENTED bytevector
-;;UNIMPLEMENTED bytevector-append
-;;UNIMPLEMENTED bytevector-copy
-;;UNIMPLEMENTED bytevector-copy!
-;;UNIMPLEMENTED bytevector-length
-;;UNIMPLEMENTED bytevector-u8-ref
-;;UNIMPLEMENTED bytevector-u8-set!
-;;UNIMPLEMENTED bytevector?
-;;UNIMPLEMENTED make-bytevector
+bytevector
+bytevector-append
+bytevector-copy
+bytevector-copy!
+bytevector-length
+bytevector-u8-ref
+bytevector-u8-set!
+bytevector?
+make-bytevector
 
 ))
 
