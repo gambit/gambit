@@ -1801,7 +1801,7 @@ ___module_struct *module;)
                                              /* we want the goto labels */
 
                       current_host = ___LABEL_HOST_GET(lbl);
-                      current_host (___ps);
+                      current_host (___HOST_PROC_PARAMS_PS);
                       hlbl_ptr = ___CAST(void**,___ps->pc);
                       hlbl_ptr++; /* skip INTRO label */
                     }
@@ -3258,15 +3258,10 @@ do { \
 #define CALL_STEP \
 do { \
   CALL_STEP_DEBUG; \
-  ___CALL_LABEL_HOST(___ps->pc,___ps); \
+  ___LABEL_HOST_GET(___ps->pc)(___HOST_PROC_PARAMS_PS); \
 } while (0)
 
-      CALL_STEP;
-      CALL_STEP;
-      CALL_STEP;
-      CALL_STEP;
-      CALL_STEP;
-      CALL_STEP;
+      /* unrolling twice seems to be optimal */
       CALL_STEP;
       CALL_STEP;
     }
@@ -3358,7 +3353,7 @@ ___SCMOBJ stack_marker;)
 
   ___BEGIN_TRY
 
-  ___CALL_LABEL_HOST(___ps->pc,___ps);
+  ___LABEL_HOST_GET(___ps->pc)(___HOST_PROC_PARAMS_PS);
 
   ___END_TRY
 
@@ -3426,11 +3421,11 @@ ___SCMOBJ thunk;)
 
 
 ___EXP_FUNC(void,___unwind_c_stack_to_trampoline)
-   ___P((___PSDNC),
-        (___PSVNC)
-___PSDKR)
+   ___P((___HOST_PROC_PARAMS_ANSI),
+        (___HOST_PROC_PARAMS_ID)
+___HOST_PROC_PARAMS_KR)
 {
-  ___PSGET
+  ___HOST_PROC_PARAMS_CB
 
   ___THROW (___FIX(___UNWIND_C_STACK_TO_TRAMPOLINE));
 }
@@ -4056,7 +4051,7 @@ ___processor_state ___ps;)
   }
 
   {
-    ___WORD ___pc = ___ps->pc;
+    ___D_PC ___R_PC
     ___EXIT_HOST();
   }
 }

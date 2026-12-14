@@ -50,8 +50,9 @@
 
 /*
  * Determine the target processor type.  This is used for dynamic code
- * generation (to convert Scheme procedures into C functions) and to
- * determine byte order endianness.
+ * generation (to convert Scheme procedures into C functions), to
+ * determine byte order endianness, and to guess how many machine
+ * registers are used by the C calling convention.
  */
 
 #ifndef ___CPU_x86_32
@@ -1690,12 +1691,13 @@
 #define ___TAIL_CALL_VOID(call) ___PROPER_TAIL_CALL(call)
 #define ___TAIL_CALL_NONVOID(call) ___PROPER_TAIL_CALL(call)
 #else
+#ifdef __STDC__
+#define ___TAIL_CALL_VOID(call) return call
+#else
 #define ___TAIL_CALL_VOID(call) do { call; return; } while (0)
+#endif
 #define ___TAIL_CALL_NONVOID(call) return call
 #endif
-
-#undef ___USE_PROPER_TAIL_CALL_EXCLUSIVELY_TO_EXIT_HOST
-#undef ___USE_TAIL_CALL_TO_EXIT_HOST
 
 #if !defined(___CENTRALIZED_TRAMPOLINE) && defined(___USE_SETJMP) && (defined(___PROPER_TAIL_CALL) || !defined(__llvm__))
 #define ___USE_TAIL_CALL_TO_EXIT_HOST
@@ -6690,32 +6692,172 @@ ___SET_R0(___ps->handler_break)
 #define ___D_ALL ___SM(___MD_ALL,___PD_ALL)
 #define ___R_ALL ___SM(___MR_ALL,___PR_ALL)
 #define ___W_ALL ___SM(___MW_ALL,___PW_ALL)
+#define ___V_ALL ___SM(___MV_ALL,___PV_ALL)
+#define ___F_ALL ___SM(___MF_ALL,___PF_ALL)
+#define ___S_ALL ___SM(___MS_ALL,___PS_ALL)
+
+#define ___HOST_PROC_PARAMS_THRESHOLD_PC   2
+#define ___HOST_PROC_PARAMS_THRESHOLD_FP   3
+#define ___HOST_PROC_PARAMS_THRESHOLD_R0   4
+#define ___HOST_PROC_PARAMS_THRESHOLD_R1   5
+#define ___HOST_PROC_PARAMS_THRESHOLD_HEAP 6
+#define ___HOST_PROC_PARAMS_THRESHOLD_R2   7
+#define ___HOST_PROC_PARAMS_THRESHOLD_R3   8
+#define ___HOST_PROC_PARAMS_THRESHOLD_R4   9
+#define ___HOST_PROC_PARAMS_THRESHOLD_R5   10
+#define ___HOST_PROC_PARAMS_THRESHOLD_R6   11
+#define ___HOST_PROC_PARAMS_THRESHOLD_R7   12
+#define ___HOST_PROC_PARAMS_THRESHOLD_R8   13
+#define ___HOST_PROC_PARAMS_THRESHOLD_R9   14
+#define ___HOST_PROC_PARAMS_THRESHOLD_R10  15
+#define ___HOST_PROC_PARAMS_THRESHOLD_R11  16
+#define ___HOST_PROC_PARAMS_THRESHOLD_R12  17
+#define ___HOST_PROC_PARAMS_THRESHOLD_R13  18
+#define ___HOST_PROC_PARAMS_THRESHOLD_R14  19
+#define ___HOST_PROC_PARAMS_THRESHOLD_R15  20
+#define ___HOST_PROC_PARAMS_THRESHOLD_R16  21
+#define ___HOST_PROC_PARAMS_THRESHOLD_R17  22
+#define ___HOST_PROC_PARAMS_THRESHOLD_R18  23
+#define ___HOST_PROC_PARAMS_THRESHOLD_R19  24
+#define ___HOST_PROC_PARAMS_THRESHOLD_R20  25
+#define ___HOST_PROC_PARAMS_THRESHOLD_R21  26
+#define ___HOST_PROC_PARAMS_THRESHOLD_R22  27
+#define ___HOST_PROC_PARAMS_THRESHOLD_R23  28
+#define ___HOST_PROC_PARAMS_THRESHOLD_R24  29
+
+#ifndef ___HOST_PROC_PARAMS_IN_REGS
+
+/* make an educated guess of the number of parameters passed in registers */
+
+#ifdef ___CPU_x86_64
+#ifdef ___OS_WIN32
+#define ___HOST_PROC_PARAMS_IN_REGS 4
+#else
+#define ___HOST_PROC_PARAMS_IN_REGS 6
+#endif
+#endif
+
+#ifdef ___CPU_ppc_32
+#define ___HOST_PROC_PARAMS_IN_REGS 8
+#endif
+
+#ifdef ___CPU_ppc_64
+#define ___HOST_PROC_PARAMS_IN_REGS 8
+#endif
+
+#ifdef ___CPU_sparc
+#define ___HOST_PROC_PARAMS_IN_REGS 6
+#endif
+
+#ifdef ___CPU_alpha
+#define ___HOST_PROC_PARAMS_IN_REGS 6
+#endif
+
+#ifdef ___CPU_mips
+#if defined(_ABIN32) || defined(_ABI64)
+#define ___HOST_PROC_PARAMS_IN_REGS 8
+#else
+#define ___HOST_PROC_PARAMS_IN_REGS 4
+#endif
+#endif
+
+#ifdef ___CPU_arm
+#define ___HOST_PROC_PARAMS_IN_REGS 4
+#endif
+
+#ifdef ___CPU_riscv
+#define ___HOST_PROC_PARAMS_IN_REGS 8
+#endif
+
+#ifdef ___CPU_loongarch
+#define ___HOST_PROC_PARAMS_IN_REGS 8
+#endif
+
+#ifdef ___CPU_ia64
+#define ___HOST_PROC_PARAMS_IN_REGS 8
+#endif
+
+#ifdef ___CPU_aarch64
+#define ___HOST_PROC_PARAMS_IN_REGS 8
+#endif
+
+#endif
+
+#if !defined(___HOST_PROC_PARAMS_IN_REGS) || !defined(___PASS_HOT_PS_IN_HOST_PROC_PARAMS) || !defined(___USE_TAIL_CALL_TO_EXIT_HOST)
+#undef ___HOST_PROC_PARAMS_IN_REGS
+#define ___HOST_PROC_PARAMS_IN_REGS 1
+#endif
+
+#if ___HOST_PROC_PARAMS_IN_REGS <= 1
+
+#define ___HOST_PROC_PARAMS_ANSI ___processor_state ___ps
+#define ___HOST_PROC_PARAMS_ID ___ps
+#define ___HOST_PROC_PARAMS_KR ___processor_state ___ps;
+#define ___HOST_PROC_PARAMS_PS ___ps
+#define ___HOST_PROC_PARAMS_CB
+#define ___HOST_PROC_DECL_PC_ALL ___D_PC ___D_ALL
+#define ___HOST_PROC_GET_PC_ALL ___R_PC ___R_ALL
+#define ___HOST_PROC_UPDATE_PC_ALL ___W_PC ___W_ALL
+
+#else
+
+#define ___HOST_PROC_PARAMS_ANSI ___processor_state ___ps ___ANSI_PC ___ANSI_FP \
+___ANSI_R0 ___ANSI_R1 ___ANSI_R2 ___ANSI_R3 ___ANSI_R4 ___ANSI_R5 ___ANSI_R6 \
+___ANSI_R7 ___ANSI_R8 ___ANSI_R9 ___ANSI_R10 ___ANSI_R11 ___ANSI_R12 ___ANSI_R13 \
+___ANSI_R14 ___ANSI_R15 ___ANSI_R16 ___ANSI_R17 ___ANSI_R18 ___ANSI_R19 \
+___ANSI_R20 ___ANSI_R21 ___ANSI_R22 ___ANSI_R23 ___ANSI_R24 ___ANSI_HEAP
+#define ___HOST_PROC_PARAMS_ID ___ps ___ID_PC ___ID_FP \
+___ID_R0 ___ID_R1 ___ID_R2 ___ID_R3 ___ID_R4 ___ID_R5 ___ID_R6 \
+___ID_R7 ___ID_R8 ___ID_R9 ___ID_R10 ___ID_R11 ___ID_R12 ___ID_R13 \
+___ID_R14 ___ID_R15 ___ID_R16 ___ID_R17 ___ID_R18 ___ID_R19 \
+___ID_R20 ___ID_R21 ___ID_R22 ___ID_R23 ___ID_R24 ___ID_HEAP
+#define ___HOST_PROC_PARAMS_KR ___processor_state ___ps; ___KR_PC ___KR_FP \
+___KR_R0 ___KR_R1 ___KR_R2 ___KR_R3 ___KR_R4 ___KR_R5 ___KR_R6 \
+___KR_R7 ___KR_R8 ___KR_R9 ___KR_R10 ___KR_R11 ___KR_R12 ___KR_R13 \
+___KR_R14 ___KR_R15 ___KR_R16 ___KR_R17 ___KR_R18 ___KR_R19 \
+___KR_R20 ___KR_R21 ___KR_R22 ___KR_R23 ___KR_R24 ___KR_HEAP
+#define ___HOST_PROC_PARAMS_PS ___ps ___PS_PC ___PS_FP \
+___PS_R0 ___PS_R1 ___PS_R2 ___PS_R3 ___PS_R4 ___PS_R5 ___PS_R6 \
+___PS_R7 ___PS_R8 ___PS_R9 ___PS_R10 ___PS_R11 ___PS_R12 ___PS_R13 \
+___PS_R14 ___PS_R15 ___PS_R16 ___PS_R17 ___PS_R18 ___PS_R19 \
+___PS_R20 ___PS_R21 ___PS_R22 ___PS_R23 ___PS_R24 ___PS_HEAP
+#define ___HOST_PROC_PARAMS_CB ___CB_PC ___CB_FP \
+___CB_R0 ___CB_R1 ___CB_R2 ___CB_R3 ___CB_R4 ___CB_R5 ___CB_R6 \
+___CB_R7 ___CB_R8 ___CB_R9 ___CB_R10 ___CB_R11 ___CB_R12 ___CB_R13 \
+___CB_R14 ___CB_R15 ___CB_R16 ___CB_R17 ___CB_R18 ___CB_R19 \
+___CB_R20 ___CB_R21 ___CB_R22 ___CB_R23 ___CB_R24 ___CB_HEAP
+#define ___HOST_PROC_DECL_PC_ALL ___V_PC ___V_ALL
+#define ___HOST_PROC_GET_PC_ALL ___F_PC ___F_ALL
+#define ___HOST_PROC_UPDATE_PC_ALL ___S_PC ___S_ALL
+
+#endif
 
 #define ___BEGIN_COD \
-___HIDDEN void ___GNUC_HOST_FUNCTION_ATTRIBUTES ___HOST_PROC ___P((___processor_state ___ps),(___ps) \
-___processor_state ___ps;) { \
-___WORD ___pc; { ___WORD ___start, ___temp; \
+___HIDDEN void ___GNUC_HOST_FUNCTION_ATTRIBUTES ___HOST_PROC ___P((___HOST_PROC_PARAMS_ANSI),(___HOST_PROC_PARAMS_ID) \
+___HOST_PROC_PARAMS_KR) { \
+___WORD ___start, ___temp; \
 ___S32 ___s32_temp; /*******************/ \
 ___U32 ___u32_temp; /*******************/ \
 ___S64 ___s64_temp; /*******************/ \
 ___U64 ___u64_temp; /*******************/ \
-___D_ALL
+___HOST_PROC_DECL_PC_ALL
 
 #define ___END_COD \
-___ps->pc = ___pc; \
-___W_ALL } \
 ___EXIT_HOST(); \
 }
 
 #ifndef ___USE_TAIL_CALL_TO_EXIT_HOST
 
-#define ___EXIT_HOST() /* fallthrough to end of host */
+#define ___EXIT_HOST() \
+___HOST_PROC_UPDATE_PC_ALL /* fallthrough to end of host */
 
 #else
 
 #ifdef ___USE_PROPER_TAIL_CALL_EXCLUSIVELY_TO_EXIT_HOST
 
-#define ___EXIT_HOST() ___TAIL_CALL_VOID(___CALL_LABEL_HOST(___pc,___ps))
+#define ___EXIT_HOST() \
+___HOST_PROC_UPDATE_PC_ALL \
+___TAIL_CALL_VOID(___LABEL_HOST_GET(___pc)(___HOST_PROC_PARAMS_ID))
 
 #else
 
@@ -6723,9 +6865,10 @@ ___EXIT_HOST(); \
 
 #define ___EXIT_HOST() \
 do { \
+  ___HOST_PROC_UPDATE_PC_ALL \
   ___IF_C_STACK_TRIPPED(___c_stack_ptr) \
-    ___EXT(___unwind_c_stack_to_trampoline) (___PSPNC); \
-  ___TAIL_CALL_VOID(___CALL_LABEL_HOST(___pc,___ps)); \
+    ___TAIL_CALL_VOID(___EXT(___unwind_c_stack_to_trampoline) (___HOST_PROC_PARAMS_ID)); \
+  ___TAIL_CALL_VOID(___LABEL_HOST_GET(___pc)(___HOST_PROC_PARAMS_ID)); \
 } while (0)
 
 #define ___C_STACK_PTR_DECL(id) \
@@ -6747,8 +6890,6 @@ if (___CAST(___U32,id-___ps->c_stack_trip+___C_STACK_TRIP_DIST) >= 2*___C_STACK_
 #endif
 
 #endif
-
-#define ___CALL_LABEL_HOST(pc,ps) ___LABEL_HOST_GET(pc)(ps)
 
 #ifdef ___DEBUG_CTRL_FLOW_HISTORY
 
@@ -6795,7 +6936,7 @@ ___EXT(___register_host_entry) (___PSP ___start, ___MODULE_NAME, __FILE__, __LIN
 #define ___DEF_HLBL(id)&&id,
 #define ___END_HLBL \
 0}; \
-___pc=___ps->pc; ___R_ALL ___start=___MLBL(___HOST_LBL0); \
+___HOST_PROC_GET_PC_ALL ___start=___MLBL(___HOST_LBL0); \
 if (___EXPECT_FALSE(___pc == ___FIX(0))) { \
   ___ps->pc = ___CAST_WORD(___hlbltbl); \
   return; \
@@ -6810,7 +6951,7 @@ goto *___LABEL_HOST_LABEL_GET(___pc);
 #ifdef ___INLINE_JUMPS
 
 #define ___END_SW \
-___jumpext:
+___jumpext:;
 
 #define ___JUMP(dest)___JUMPFAST(dest)
 
@@ -6820,7 +6961,7 @@ ___jumpext:
 ___jump: \
 if (___EXPECT_TRUE(___LABEL_HOST_GET(___pc) == ___HOST_PROC)) \
   goto *___LABEL_HOST_LABEL_GET(___pc); \
-___jumpext:
+___jumpext:;
 
 #define ___JUMP(dest){___pc=dest;goto ___jump;}
 
@@ -6842,7 +6983,7 @@ ___jumpext:
 #define ___BEGIN_HLBL
 #define ___DEF_HLBL_INTRO
 #define ___DEF_HLBL(id)
-#define ___END_HLBL ___pc=___ps->pc; ___R_ALL ___start=___MLBL(___HOST_LBL0);
+#define ___END_HLBL ___HOST_PROC_GET_PC_ALL ___start=___MLBL(___HOST_LBL0);
 
 #define ___BEGIN_SW \
 ___REGISTER_HOST_ENTRY \
@@ -6853,7 +6994,7 @@ switch((___pc-=___start)/(___LABEL_SIZE*___WS)) \
 #define ___DEF_SW(n)case ___PH_LBL0-___HOST_LBL0+n:
 
 #define ___END_SW \
-}___pc+=___start;___jumpext:
+}___pc+=___start;___jumpext:;
 
 #define ___JUMP(dest){___pc=dest;goto ___jump;}
 #define ___JUMPEXT(dest){___pc=dest;goto ___jumpext;}
@@ -6867,6 +7008,174 @@ switch((___pc-=___start)/(___LABEL_SIZE*___WS)) \
 
 #define ___REGISTER
 
+#define ___ANSI_HEAP
+#define ___ID_HEAP
+#define ___KR_HEAP
+#define ___PS_HEAP
+#define ___CB_HEAP
+
+#define ___ANSI_PC
+#define ___ID_PC
+#define ___KR_PC
+#define ___PS_PC
+#define ___CB_PC
+
+#define ___ANSI_FP
+#define ___ID_FP
+#define ___KR_FP
+#define ___PS_FP
+#define ___CB_FP
+
+#define ___ANSI_R0
+#define ___ID_R0
+#define ___KR_R0
+#define ___PS_R0
+#define ___CB_R0
+
+#define ___ANSI_R1
+#define ___ID_R1
+#define ___KR_R1
+#define ___PS_R1
+#define ___CB_R1
+
+#define ___ANSI_R2
+#define ___ID_R2
+#define ___KR_R2
+#define ___PS_R2
+#define ___CB_R2
+
+#define ___ANSI_R3
+#define ___ID_R3
+#define ___KR_R3
+#define ___PS_R3
+#define ___CB_R3
+
+#define ___ANSI_R4
+#define ___ID_R4
+#define ___KR_R4
+#define ___PS_R4
+#define ___CB_R4
+
+#define ___ANSI_R5
+#define ___ID_R5
+#define ___KR_R5
+#define ___PS_R5
+#define ___CB_R5
+
+#define ___ANSI_R6
+#define ___ID_R6
+#define ___KR_R6
+#define ___PS_R6
+#define ___CB_R6
+
+#define ___ANSI_R7
+#define ___ID_R7
+#define ___KR_R7
+#define ___PS_R7
+#define ___CB_R7
+
+#define ___ANSI_R8
+#define ___ID_R8
+#define ___KR_R8
+#define ___PS_R8
+#define ___CB_R8
+
+#define ___ANSI_R9
+#define ___ID_R9
+#define ___KR_R9
+#define ___PS_R9
+#define ___CB_R9
+
+#define ___ANSI_R10
+#define ___ID_R10
+#define ___KR_R10
+#define ___PS_R10
+#define ___CB_R10
+
+#define ___ANSI_R11
+#define ___ID_R11
+#define ___KR_R11
+#define ___PS_R11
+#define ___CB_R11
+
+#define ___ANSI_R12
+#define ___ID_R12
+#define ___KR_R12
+#define ___PS_R12
+#define ___CB_R12
+
+#define ___ANSI_R13
+#define ___ID_R13
+#define ___KR_R13
+#define ___PS_R13
+#define ___CB_R13
+
+#define ___ANSI_R14
+#define ___ID_R14
+#define ___KR_R14
+#define ___PS_R14
+#define ___CB_R14
+
+#define ___ANSI_R15
+#define ___ID_R15
+#define ___KR_R15
+#define ___PS_R15
+#define ___CB_R15
+
+#define ___ANSI_R16
+#define ___ID_R16
+#define ___KR_R16
+#define ___PS_R16
+#define ___CB_R16
+
+#define ___ANSI_R17
+#define ___ID_R17
+#define ___KR_R17
+#define ___PS_R17
+#define ___CB_R17
+
+#define ___ANSI_R18
+#define ___ID_R18
+#define ___KR_R18
+#define ___PS_R18
+#define ___CB_R18
+
+#define ___ANSI_R19
+#define ___ID_R19
+#define ___KR_R19
+#define ___PS_R19
+#define ___CB_R19
+
+#define ___ANSI_R20
+#define ___ID_R20
+#define ___KR_R20
+#define ___PS_R20
+#define ___CB_R20
+
+#define ___ANSI_R21
+#define ___ID_R21
+#define ___KR_R21
+#define ___PS_R21
+#define ___CB_R21
+
+#define ___ANSI_R22
+#define ___ID_R22
+#define ___KR_R22
+#define ___PS_R22
+#define ___CB_R22
+
+#define ___ANSI_R23
+#define ___ID_R23
+#define ___KR_R23
+#define ___PS_R23
+#define ___CB_R23
+
+#define ___ANSI_R24
+#define ___ID_R24
+#define ___KR_R24
+#define ___PS_R24
+#define ___CB_R24
+
 #define ___PSHEAP ___ps->hp
 #define ___D_HEAP ___REGISTER ___WORD *___hp;
 #define ___R_HEAP ___R_HEAP_EXPR;
@@ -6874,10 +7183,75 @@ switch((___pc-=___start)/(___LABEL_SIZE*___WS)) \
 #define ___R_HEAP_EXPR ___hp=___PSHEAP
 #define ___W_HEAP_EXPR ___PSHEAP=___hp
 
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_HEAP
+#define ___V_HEAP ___D_HEAP
+#define ___F_HEAP ___R_HEAP
+#define ___S_HEAP ___W_HEAP
+#else
+#undef ___ANSI_HEAP
+#define ___ANSI_HEAP , ___WORD *___hp
+#undef ___ID_HEAP
+#define ___ID_HEAP , ___hp
+#undef ___KR_HEAP
+#define ___KR_HEAP ___WORD *___hp;
+#undef ___PS_HEAP
+#define ___PS_HEAP , ___PSHEAP
+#undef ___CB_HEAP
+#define ___CB_HEAP ___W_HEAP
+#define ___V_HEAP
+#define ___F_HEAP
+#define ___S_HEAP
+#endif
+
+#define ___PSPC ___ps->pc
+#define ___D_PC ___REGISTER ___WORD ___pc;
+#define ___R_PC ___pc=___PSPC;
+#define ___W_PC ___PSPC=___pc;
+
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_PC
+#define ___V_PC ___D_PC
+#define ___F_PC ___R_PC
+#define ___S_PC ___W_PC
+#else
+#undef ___ANSI_PC
+#define ___ANSI_PC , ___WORD ___pc
+#undef ___ID_PC
+#define ___ID_PC , ___pc
+#undef ___KR_PC
+#define ___KR_PC ___WORD ___pc;
+#undef ___PS_PC
+#define ___PS_PC , ___PSPC
+#undef ___CB_PC
+#define ___CB_PC ___W_PC
+#define ___V_PC
+#define ___F_PC
+#define ___S_PC
+#endif
+
 #define ___PSFP ___ps->fp
 #define ___D_FP ___REGISTER ___WORD *___fp;
 #define ___R_FP ___SET_FP(___PSFP)
 #define ___W_FP ___PSFP=___fp;
+
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_FP
+#define ___V_FP ___D_FP
+#define ___F_FP ___R_FP
+#define ___S_FP ___W_FP
+#else
+#undef ___ANSI_FP
+#define ___ANSI_FP , ___WORD *___fp
+#undef ___ID_FP
+#define ___ID_FP , ___fp
+#undef ___KR_FP
+#define ___KR_FP ___WORD *___fp;
+#undef ___PS_FP
+#define ___PS_FP , ___PSFP
+#undef ___CB_FP
+#define ___CB_FP ___W_FP
+#define ___V_FP
+#define ___F_FP
+#define ___S_FP
+#endif
 
 /*---------------------------------------------------------------------------*/
 
@@ -6949,10 +7323,32 @@ switch((___pc-=___start)/(___LABEL_SIZE*___WS)) \
 #define ___R_R0 ___r0=___PSR0;
 #define ___W_R0 ___PSR0=___r0;
 #define ___R0 ___r0
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R0
+#define ___V_R0 ___D_R0
+#define ___F_R0 ___R_R0
+#define ___S_R0 ___W_R0
+#else
+#undef ___ANSI_R0
+#define ___ANSI_R0 , ___WORD ___r0
+#undef ___ID_R0
+#define ___ID_R0 , ___r0
+#undef ___KR_R0
+#define ___KR_R0 ___WORD ___r0;
+#undef ___PS_R0
+#define ___PS_R0 , ___PSR0
+#undef ___CB_R0
+#define ___CB_R0 ___W_R0
+#define ___V_R0
+#define ___F_R0
+#define ___S_R0
+#endif
 #else
 #define ___D_R0
 #define ___R_R0
 #define ___W_R0
+#define ___V_R0
+#define ___F_R0
+#define ___S_R0
 #define ___R0 ___PSR0
 #endif
 #define ___SET_R0(val)___R0=val;
@@ -6974,10 +7370,32 @@ switch((___pc-=___start)/(___LABEL_SIZE*___WS)) \
 #define ___R_R1 ___r1=___PSR1;
 #define ___W_R1 ___PSR1=___r1;
 #define ___R1 ___r1
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R1
+#define ___V_R1 ___D_R1
+#define ___F_R1 ___R_R1
+#define ___S_R1 ___W_R1
+#else
+#undef ___ANSI_R1
+#define ___ANSI_R1 , ___WORD ___r1
+#undef ___ID_R1
+#define ___ID_R1 , ___r1
+#undef ___KR_R1
+#define ___KR_R1 ___WORD ___r1;
+#undef ___PS_R1
+#define ___PS_R1 , ___PSR1
+#undef ___CB_R1
+#define ___CB_R1 ___W_R1
+#define ___V_R1
+#define ___F_R1
+#define ___S_R1
+#endif
 #else
 #define ___D_R1
 #define ___R_R1
 #define ___W_R1
+#define ___V_R1
+#define ___F_R1
+#define ___S_R1
 #define ___R1 ___PSR1
 #endif
 #define ___SET_R1(val)___R1=(val);
@@ -7010,10 +7428,32 @@ if ((na)>0) ___POP_R1_TO_R1
 #define ___R_R2 ___r2=___PSR2;
 #define ___W_R2 ___PSR2=___r2;
 #define ___R2 ___r2
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R2
+#define ___V_R2 ___D_R2
+#define ___F_R2 ___R_R2
+#define ___S_R2 ___W_R2
+#else
+#undef ___ANSI_R2
+#define ___ANSI_R2 , ___WORD ___r2
+#undef ___ID_R2
+#define ___ID_R2 , ___r2
+#undef ___KR_R2
+#define ___KR_R2 ___WORD ___r2;
+#undef ___PS_R2
+#define ___PS_R2 , ___PSR2
+#undef ___CB_R2
+#define ___CB_R2 ___W_R2
+#define ___V_R2
+#define ___F_R2
+#define ___S_R2
+#endif
 #else
 #define ___D_R2
 #define ___R_R2
 #define ___W_R2
+#define ___V_R2
+#define ___F_R2
+#define ___S_R2
 #define ___R2 ___PSR2
 #endif
 #define ___SET_R2(val)___R2=(val);
@@ -7056,10 +7496,32 @@ switch (na) \
 #define ___R_R3 ___r3=___PSR3;
 #define ___W_R3 ___PSR3=___r3;
 #define ___R3 ___r3
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R3
+#define ___V_R3 ___D_R3
+#define ___F_R3 ___R_R3
+#define ___S_R3 ___W_R3
+#else
+#undef ___ANSI_R3
+#define ___ANSI_R3 , ___WORD ___r3
+#undef ___ID_R3
+#define ___ID_R3 , ___r3
+#undef ___KR_R3
+#define ___KR_R3 ___WORD ___r3;
+#undef ___PS_R3
+#define ___PS_R3 , ___PSR3
+#undef ___CB_R3
+#define ___CB_R3 ___W_R3
+#define ___V_R3
+#define ___F_R3
+#define ___S_R3
+#endif
 #else
 #define ___D_R3
 #define ___R_R3
 #define ___W_R3
+#define ___V_R3
+#define ___F_R3
+#define ___S_R3
 #define ___R3 ___PSR3
 #endif
 #define ___SET_R3(val)___R3=(val);
@@ -7104,10 +7566,32 @@ switch (na) \
 #define ___R_R4 ___r4=___PSR4;
 #define ___W_R4 ___PSR4=___r4;
 #define ___R4 ___r4
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R4
+#define ___V_R4 ___D_R4
+#define ___F_R4 ___R_R4
+#define ___S_R4 ___W_R4
+#else
+#undef ___ANSI_R4
+#define ___ANSI_R4 , ___WORD ___r4
+#undef ___ID_R4
+#define ___ID_R4 , ___r4
+#undef ___KR_R4
+#define ___KR_R4 ___WORD ___r4;
+#undef ___PS_R4
+#define ___PS_R4 , ___PSR4
+#undef ___CB_R4
+#define ___CB_R4 ___W_R4
+#define ___V_R4
+#define ___F_R4
+#define ___S_R4
+#endif
 #else
 #define ___D_R4
 #define ___R_R4
 #define ___W_R4
+#define ___V_R4
+#define ___F_R4
+#define ___S_R4
 #define ___R4 ___PSR4
 #endif
 #define ___SET_R4(val)___R4=(val);
@@ -7154,10 +7638,32 @@ switch (na) \
 #define ___R_R5 ___r5=___PSR5;
 #define ___W_R5 ___PSR5=___r5;
 #define ___R5 ___r5
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R5
+#define ___V_R5 ___D_R5
+#define ___F_R5 ___R_R5
+#define ___S_R5 ___W_R5
+#else
+#undef ___ANSI_R5
+#define ___ANSI_R5 , ___WORD ___r5
+#undef ___ID_R5
+#define ___ID_R5 , ___r5
+#undef ___KR_R5
+#define ___KR_R5 ___WORD ___r5;
+#undef ___PS_R5
+#define ___PS_R5 , ___PSR5
+#undef ___CB_R5
+#define ___CB_R5 ___W_R5
+#define ___V_R5
+#define ___F_R5
+#define ___S_R5
+#endif
 #else
 #define ___D_R5
 #define ___R_R5
 #define ___W_R5
+#define ___V_R5
+#define ___F_R5
+#define ___S_R5
 #define ___R5 ___PSR5
 #endif
 #define ___SET_R5(val)___R5=(val);
@@ -7206,10 +7712,32 @@ switch (na) \
 #define ___R_R6 ___r6=___PSR6;
 #define ___W_R6 ___PSR6=___r6;
 #define ___R6 ___r6
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R6
+#define ___V_R6 ___D_R6
+#define ___F_R6 ___R_R6
+#define ___S_R6 ___W_R6
+#else
+#undef ___ANSI_R6
+#define ___ANSI_R6 , ___WORD ___r6
+#undef ___ID_R6
+#define ___ID_R6 , ___r6
+#undef ___KR_R6
+#define ___KR_R6 ___WORD ___r6;
+#undef ___PS_R6
+#define ___PS_R6 , ___PSR6
+#undef ___CB_R6
+#define ___CB_R6 ___W_R6
+#define ___V_R6
+#define ___F_R6
+#define ___S_R6
+#endif
 #else
 #define ___D_R6
 #define ___R_R6
 #define ___W_R6
+#define ___V_R6
+#define ___F_R6
+#define ___S_R6
 #define ___R6 ___PSR6
 #endif
 #define ___SET_R6(val)___R6=(val);
@@ -7260,10 +7788,32 @@ switch (na) \
 #define ___R_R7 ___r7=___PSR7;
 #define ___W_R7 ___PSR7=___r7;
 #define ___R7 ___r7
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R7
+#define ___V_R7 ___D_R7
+#define ___F_R7 ___R_R7
+#define ___S_R7 ___W_R7
+#else
+#undef ___ANSI_R7
+#define ___ANSI_R7 , ___WORD ___r7
+#undef ___ID_R7
+#define ___ID_R7 , ___r7
+#undef ___KR_R7
+#define ___KR_R7 ___WORD ___r7;
+#undef ___PS_R7
+#define ___PS_R7 , ___PSR7
+#undef ___CB_R7
+#define ___CB_R7 ___W_R7
+#define ___V_R7
+#define ___F_R7
+#define ___S_R7
+#endif
 #else
 #define ___D_R7
 #define ___R_R7
 #define ___W_R7
+#define ___V_R7
+#define ___F_R7
+#define ___S_R7
 #define ___R7 ___PSR7
 #endif
 #define ___SET_R7(val)___R7=(val);
@@ -7316,10 +7866,32 @@ switch (na) \
 #define ___R_R8 ___r8=___PSR8;
 #define ___W_R8 ___PSR8=___r8;
 #define ___R8 ___r8
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R8
+#define ___V_R8 ___D_R8
+#define ___F_R8 ___R_R8
+#define ___S_R8 ___W_R8
+#else
+#undef ___ANSI_R8
+#define ___ANSI_R8 , ___WORD ___r8
+#undef ___ID_R8
+#define ___ID_R8 , ___r8
+#undef ___KR_R8
+#define ___KR_R8 ___WORD ___r8;
+#undef ___PS_R8
+#define ___PS_R8 , ___PSR8
+#undef ___CB_R8
+#define ___CB_R8 ___W_R8
+#define ___V_R8
+#define ___F_R8
+#define ___S_R8
+#endif
 #else
 #define ___D_R8
 #define ___R_R8
 #define ___W_R8
+#define ___V_R8
+#define ___F_R8
+#define ___S_R8
 #define ___R8 ___PSR8
 #endif
 #define ___SET_R8(val)___R8=(val);
@@ -7374,10 +7946,32 @@ switch (na) \
 #define ___R_R9 ___r9=___PSR9;
 #define ___W_R9 ___PSR9=___r9;
 #define ___R9 ___r9
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R9
+#define ___V_R9 ___D_R9
+#define ___F_R9 ___R_R9
+#define ___S_R9 ___W_R9
+#else
+#undef ___ANSI_R9
+#define ___ANSI_R9 , ___WORD ___r9
+#undef ___ID_R9
+#define ___ID_R9 , ___r9
+#undef ___KR_R9
+#define ___KR_R9 ___WORD ___r9;
+#undef ___PS_R9
+#define ___PS_R9 , ___PSR9
+#undef ___CB_R9
+#define ___CB_R9 ___W_R9
+#define ___V_R9
+#define ___F_R9
+#define ___S_R9
+#endif
 #else
 #define ___D_R9
 #define ___R_R9
 #define ___W_R9
+#define ___V_R9
+#define ___F_R9
+#define ___S_R9
 #define ___R9 ___PSR9
 #endif
 #define ___SET_R9(val)___R9=(val);
@@ -7434,10 +8028,32 @@ switch (na) \
 #define ___R_R10 ___r10=___PSR10;
 #define ___W_R10 ___PSR10=___r10;
 #define ___R10 ___r10
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R10
+#define ___V_R10 ___D_R10
+#define ___F_R10 ___R_R10
+#define ___S_R10 ___W_R10
+#else
+#undef ___ANSI_R10
+#define ___ANSI_R10 , ___WORD ___r10
+#undef ___ID_R10
+#define ___ID_R10 , ___r10
+#undef ___KR_R10
+#define ___KR_R10 ___WORD ___r10;
+#undef ___PS_R10
+#define ___PS_R10 , ___PSR10
+#undef ___CB_R10
+#define ___CB_R10 ___W_R10
+#define ___V_R10
+#define ___F_R10
+#define ___S_R10
+#endif
 #else
 #define ___D_R10
 #define ___R_R10
 #define ___W_R10
+#define ___V_R10
+#define ___F_R10
+#define ___S_R10
 #define ___R10 ___PSR10
 #endif
 #define ___SET_R10(val)___R10=(val);
@@ -7496,10 +8112,32 @@ switch (na) \
 #define ___R_R11 ___r11=___PSR11;
 #define ___W_R11 ___PSR11=___r11;
 #define ___R11 ___r11
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R11
+#define ___V_R11 ___D_R11
+#define ___F_R11 ___R_R11
+#define ___S_R11 ___W_R11
+#else
+#undef ___ANSI_R11
+#define ___ANSI_R11 , ___WORD ___r11
+#undef ___ID_R11
+#define ___ID_R11 , ___r11
+#undef ___KR_R11
+#define ___KR_R11 ___WORD ___r11;
+#undef ___PS_R11
+#define ___PS_R11 , ___PSR11
+#undef ___CB_R11
+#define ___CB_R11 ___W_R11
+#define ___V_R11
+#define ___F_R11
+#define ___S_R11
+#endif
 #else
 #define ___D_R11
 #define ___R_R11
 #define ___W_R11
+#define ___V_R11
+#define ___F_R11
+#define ___S_R11
 #define ___R11 ___PSR11
 #endif
 #define ___SET_R11(val)___R11=(val);
@@ -7560,10 +8198,32 @@ switch (na) \
 #define ___R_R12 ___r12=___PSR12;
 #define ___W_R12 ___PSR12=___r12;
 #define ___R12 ___r12
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R12
+#define ___V_R12 ___D_R12
+#define ___F_R12 ___R_R12
+#define ___S_R12 ___W_R12
+#else
+#undef ___ANSI_R12
+#define ___ANSI_R12 , ___WORD ___r12
+#undef ___ID_R12
+#define ___ID_R12 , ___r12
+#undef ___KR_R12
+#define ___KR_R12 ___WORD ___r12;
+#undef ___PS_R12
+#define ___PS_R12 , ___PSR12
+#undef ___CB_R12
+#define ___CB_R12 ___W_R12
+#define ___V_R12
+#define ___F_R12
+#define ___S_R12
+#endif
 #else
 #define ___D_R12
 #define ___R_R12
 #define ___W_R12
+#define ___V_R12
+#define ___F_R12
+#define ___S_R12
 #define ___R12 ___PSR12
 #endif
 #define ___SET_R12(val)___R12=(val);
@@ -7626,10 +8286,32 @@ switch (na) \
 #define ___R_R13 ___r13=___PSR13;
 #define ___W_R13 ___PSR13=___r13;
 #define ___R13 ___r13
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R13
+#define ___V_R13 ___D_R13
+#define ___F_R13 ___R_R13
+#define ___S_R13 ___W_R13
+#else
+#undef ___ANSI_R13
+#define ___ANSI_R13 , ___WORD ___r13
+#undef ___ID_R13
+#define ___ID_R13 , ___r13
+#undef ___KR_R13
+#define ___KR_R13 ___WORD ___r13;
+#undef ___PS_R13
+#define ___PS_R13 , ___PSR13
+#undef ___CB_R13
+#define ___CB_R13 ___W_R13
+#define ___V_R13
+#define ___F_R13
+#define ___S_R13
+#endif
 #else
 #define ___D_R13
 #define ___R_R13
 #define ___W_R13
+#define ___V_R13
+#define ___F_R13
+#define ___S_R13
 #define ___R13 ___PSR13
 #endif
 #define ___SET_R13(val)___R13=(val);
@@ -7651,10 +8333,32 @@ switch (na) \
 #define ___R_R14 ___r14=___PSR14;
 #define ___W_R14 ___PSR14=___r14;
 #define ___R14 ___r14
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R14
+#define ___V_R14 ___D_R14
+#define ___F_R14 ___R_R14
+#define ___S_R14 ___W_R14
+#else
+#undef ___ANSI_R14
+#define ___ANSI_R14 , ___WORD ___r14
+#undef ___ID_R14
+#define ___ID_R14 , ___r14
+#undef ___KR_R14
+#define ___KR_R14 ___WORD ___r14;
+#undef ___PS_R14
+#define ___PS_R14 , ___PSR14
+#undef ___CB_R14
+#define ___CB_R14 ___W_R14
+#define ___V_R14
+#define ___F_R14
+#define ___S_R14
+#endif
 #else
 #define ___D_R14
 #define ___R_R14
 #define ___W_R14
+#define ___V_R14
+#define ___F_R14
+#define ___S_R14
 #define ___R14 ___PSR14
 #endif
 #define ___SET_R14(val)___R14=(val);
@@ -7676,10 +8380,32 @@ switch (na) \
 #define ___R_R15 ___r15=___PSR15;
 #define ___W_R15 ___PSR15=___r15;
 #define ___R15 ___r15
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R15
+#define ___V_R15 ___D_R15
+#define ___F_R15 ___R_R15
+#define ___S_R15 ___W_R15
+#else
+#undef ___ANSI_R15
+#define ___ANSI_R15 , ___WORD ___r15
+#undef ___ID_R15
+#define ___ID_R15 , ___r15
+#undef ___KR_R15
+#define ___KR_R15 ___WORD ___r15;
+#undef ___PS_R15
+#define ___PS_R15 , ___PSR15
+#undef ___CB_R15
+#define ___CB_R15 ___W_R15
+#define ___V_R15
+#define ___F_R15
+#define ___S_R15
+#endif
 #else
 #define ___D_R15
 #define ___R_R15
 #define ___W_R15
+#define ___V_R15
+#define ___F_R15
+#define ___S_R15
 #define ___R15 ___PSR15
 #endif
 #define ___SET_R15(val)___R15=(val);
@@ -7701,10 +8427,32 @@ switch (na) \
 #define ___R_R16 ___r16=___PSR16;
 #define ___W_R16 ___PSR16=___r16;
 #define ___R16 ___r16
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R16
+#define ___V_R16 ___D_R16
+#define ___F_R16 ___R_R16
+#define ___S_R16 ___W_R16
+#else
+#undef ___ANSI_R16
+#define ___ANSI_R16 , ___WORD ___r16
+#undef ___ID_R16
+#define ___ID_R16 , ___r16
+#undef ___KR_R16
+#define ___KR_R16 ___WORD ___r16;
+#undef ___PS_R16
+#define ___PS_R16 , ___PSR16
+#undef ___CB_R16
+#define ___CB_R16 ___W_R16
+#define ___V_R16
+#define ___F_R16
+#define ___S_R16
+#endif
 #else
 #define ___D_R16
 #define ___R_R16
 #define ___W_R16
+#define ___V_R16
+#define ___F_R16
+#define ___S_R16
 #define ___R16 ___PSR16
 #endif
 #define ___SET_R16(val)___R16=(val);
@@ -7726,10 +8474,32 @@ switch (na) \
 #define ___R_R17 ___r17=___PSR17;
 #define ___W_R17 ___PSR17=___r17;
 #define ___R17 ___r17
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R17
+#define ___V_R17 ___D_R17
+#define ___F_R17 ___R_R17
+#define ___S_R17 ___W_R17
+#else
+#undef ___ANSI_R17
+#define ___ANSI_R17 , ___WORD ___r17
+#undef ___ID_R17
+#define ___ID_R17 , ___r17
+#undef ___KR_R17
+#define ___KR_R17 ___WORD ___r17;
+#undef ___PS_R17
+#define ___PS_R17 , ___PSR17
+#undef ___CB_R17
+#define ___CB_R17 ___W_R17
+#define ___V_R17
+#define ___F_R17
+#define ___S_R17
+#endif
 #else
 #define ___D_R17
 #define ___R_R17
 #define ___W_R17
+#define ___V_R17
+#define ___F_R17
+#define ___S_R17
 #define ___R17 ___PSR17
 #endif
 #define ___SET_R17(val)___R17=(val);
@@ -7751,10 +8521,32 @@ switch (na) \
 #define ___R_R18 ___r18=___PSR18;
 #define ___W_R18 ___PSR18=___r18;
 #define ___R18 ___r18
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R18
+#define ___V_R18 ___D_R18
+#define ___F_R18 ___R_R18
+#define ___S_R18 ___W_R18
+#else
+#undef ___ANSI_R18
+#define ___ANSI_R18 , ___WORD ___r18
+#undef ___ID_R18
+#define ___ID_R18 , ___r18
+#undef ___KR_R18
+#define ___KR_R18 ___WORD ___r18;
+#undef ___PS_R18
+#define ___PS_R18 , ___PSR18
+#undef ___CB_R18
+#define ___CB_R18 ___W_R18
+#define ___V_R18
+#define ___F_R18
+#define ___S_R18
+#endif
 #else
 #define ___D_R18
 #define ___R_R18
 #define ___W_R18
+#define ___V_R18
+#define ___F_R18
+#define ___S_R18
 #define ___R18 ___PSR18
 #endif
 #define ___SET_R18(val)___R18=(val);
@@ -7776,10 +8568,32 @@ switch (na) \
 #define ___R_R19 ___r19=___PSR19;
 #define ___W_R19 ___PSR19=___r19;
 #define ___R19 ___r19
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R19
+#define ___V_R19 ___D_R19
+#define ___F_R19 ___R_R19
+#define ___S_R19 ___W_R19
+#else
+#undef ___ANSI_R19
+#define ___ANSI_R19 , ___WORD ___r19
+#undef ___ID_R19
+#define ___ID_R19 , ___r19
+#undef ___KR_R19
+#define ___KR_R19 ___WORD ___r19;
+#undef ___PS_R19
+#define ___PS_R19 , ___PSR19
+#undef ___CB_R19
+#define ___CB_R19 ___W_R19
+#define ___V_R19
+#define ___F_R19
+#define ___S_R19
+#endif
 #else
 #define ___D_R19
 #define ___R_R19
 #define ___W_R19
+#define ___V_R19
+#define ___F_R19
+#define ___S_R19
 #define ___R19 ___PSR19
 #endif
 #define ___SET_R19(val)___R19=(val);
@@ -7801,10 +8615,32 @@ switch (na) \
 #define ___R_R20 ___r20=___PSR20;
 #define ___W_R20 ___PSR20=___r20;
 #define ___R20 ___r20
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R20
+#define ___V_R20 ___D_R20
+#define ___F_R20 ___R_R20
+#define ___S_R20 ___W_R20
+#else
+#undef ___ANSI_R20
+#define ___ANSI_R20 , ___WORD ___r20
+#undef ___ID_R20
+#define ___ID_R20 , ___r20
+#undef ___KR_R20
+#define ___KR_R20 ___WORD ___r20;
+#undef ___PS_R20
+#define ___PS_R20 , ___PSR20
+#undef ___CB_R20
+#define ___CB_R20 ___W_R20
+#define ___V_R20
+#define ___F_R20
+#define ___S_R20
+#endif
 #else
 #define ___D_R20
 #define ___R_R20
 #define ___W_R20
+#define ___V_R20
+#define ___F_R20
+#define ___S_R20
 #define ___R20 ___PSR20
 #endif
 #define ___SET_R20(val)___R20=(val);
@@ -7826,10 +8662,32 @@ switch (na) \
 #define ___R_R21 ___r21=___PSR21;
 #define ___W_R21 ___PSR21=___r21;
 #define ___R21 ___r21
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R21
+#define ___V_R21 ___D_R21
+#define ___F_R21 ___R_R21
+#define ___S_R21 ___W_R21
+#else
+#undef ___ANSI_R21
+#define ___ANSI_R21 , ___WORD ___r21
+#undef ___ID_R21
+#define ___ID_R21 , ___r21
+#undef ___KR_R21
+#define ___KR_R21 ___WORD ___r21;
+#undef ___PS_R21
+#define ___PS_R21 , ___PSR21
+#undef ___CB_R21
+#define ___CB_R21 ___W_R21
+#define ___V_R21
+#define ___F_R21
+#define ___S_R21
+#endif
 #else
 #define ___D_R21
 #define ___R_R21
 #define ___W_R21
+#define ___V_R21
+#define ___F_R21
+#define ___S_R21
 #define ___R21 ___PSR21
 #endif
 #define ___SET_R21(val)___R21=(val);
@@ -7851,10 +8709,32 @@ switch (na) \
 #define ___R_R22 ___r22=___PSR22;
 #define ___W_R22 ___PSR22=___r22;
 #define ___R22 ___r22
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R22
+#define ___V_R22 ___D_R22
+#define ___F_R22 ___R_R22
+#define ___S_R22 ___W_R22
+#else
+#undef ___ANSI_R22
+#define ___ANSI_R22 , ___WORD ___r22
+#undef ___ID_R22
+#define ___ID_R22 , ___r22
+#undef ___KR_R22
+#define ___KR_R22 ___WORD ___r22;
+#undef ___PS_R22
+#define ___PS_R22 , ___PSR22
+#undef ___CB_R22
+#define ___CB_R22 ___W_R22
+#define ___V_R22
+#define ___F_R22
+#define ___S_R22
+#endif
 #else
 #define ___D_R22
 #define ___R_R22
 #define ___W_R22
+#define ___V_R22
+#define ___F_R22
+#define ___S_R22
 #define ___R22 ___PSR22
 #endif
 #define ___SET_R22(val)___R22=(val);
@@ -7876,10 +8756,32 @@ switch (na) \
 #define ___R_R23 ___r23=___PSR23;
 #define ___W_R23 ___PSR23=___r23;
 #define ___R23 ___r23
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R23
+#define ___V_R23 ___D_R23
+#define ___F_R23 ___R_R23
+#define ___S_R23 ___W_R23
+#else
+#undef ___ANSI_R23
+#define ___ANSI_R23 , ___WORD ___r23
+#undef ___ID_R23
+#define ___ID_R23 , ___r23
+#undef ___KR_R23
+#define ___KR_R23 ___WORD ___r23;
+#undef ___PS_R23
+#define ___PS_R23 , ___PSR23
+#undef ___CB_R23
+#define ___CB_R23 ___W_R23
+#define ___V_R23
+#define ___F_R23
+#define ___S_R23
+#endif
 #else
 #define ___D_R23
 #define ___R_R23
 #define ___W_R23
+#define ___V_R23
+#define ___F_R23
+#define ___S_R23
 #define ___R23 ___PSR23
 #endif
 #define ___SET_R23(val)___R23=(val);
@@ -7901,10 +8803,32 @@ switch (na) \
 #define ___R_R24 ___r24=___PSR24;
 #define ___W_R24 ___PSR24=___r24;
 #define ___R24 ___r24
+#if ___HOST_PROC_PARAMS_IN_REGS < ___HOST_PROC_PARAMS_THRESHOLD_R24
+#define ___V_R24 ___D_R24
+#define ___F_R24 ___R_R24
+#define ___S_R24 ___W_R24
+#else
+#undef ___ANSI_R24
+#define ___ANSI_R24 , ___WORD ___r24
+#undef ___ID_R24
+#define ___ID_R24 , ___r24
+#undef ___KR_R24
+#define ___KR_R24 ___WORD ___r24;
+#undef ___PS_R24
+#define ___PS_R24 , ___PSR24
+#undef ___CB_R24
+#define ___CB_R24 ___W_R24
+#define ___V_R24
+#define ___F_R24
+#define ___S_R24
+#endif
 #else
 #define ___D_R24
 #define ___R_R24
 #define ___W_R24
+#define ___V_R24
+#define ___F_R24
+#define ___S_R24
 #define ___R24 ___PSR24
 #endif
 #define ___SET_R24(val)___R24=(val);
@@ -11661,7 +12585,7 @@ typedef struct ___aligned_processor_state_struct
 #endif
   } ___aligned_processor_state_struct;
 
-typedef void (*___host) ___P((___processor_state ___ps),());
+typedef void (*___host) ___P((___HOST_PROC_PARAMS_ANSI),());
 
 typedef struct ___label_struct
   {
@@ -13290,7 +14214,7 @@ typedef struct ___global_state_struct
             ());
 #ifdef ___USE_UNWIND_C_STACK_TO_TRAMPOLINE
     void (*___unwind_c_stack_to_trampoline)
-       ___P((___PSDNC),
+       ___P((___HOST_PROC_PARAMS_ANSI),
             ());
 #endif
 #ifdef ___SUPPORT_LOWLEVEL_EXEC
@@ -14767,7 +15691,7 @@ ___IMP_FUNC(___SCMOBJ,___run)
         ());
 #ifdef ___USE_UNWIND_C_STACK_TO_TRAMPOLINE
 ___IMP_FUNC(void,___unwind_c_stack_to_trampoline)
-   ___P((___PSDNC),
+   ___P((___HOST_PROC_PARAMS_ANSI),
         ());
 #endif
 #ifdef ___SUPPORT_LOWLEVEL_EXEC
