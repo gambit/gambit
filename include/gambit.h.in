@@ -1451,8 +1451,8 @@
 #endif
 #else
 #ifndef ___DONT_TRUST_C_TCO
-/* Choose to inline jumps by default on clang and gcc */
-#if __clang__ || ___GNUC_VERSION >= 1500000
+/* Choose to inline jumps by default on clang and gcc on certain platforms that should support TCO */
+#if (__clang__ || ___GNUC_VERSION >= 1500000) && (defined(___CPU_x86) || defined(___CPU_aarch64))
 #define ___TRUST_C_TCO
 #endif
 #endif
