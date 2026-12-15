@@ -4629,78 +4629,61 @@
               #!rest
               others)
 
-  (define (reify-continuation cont)
-    (lambda (#!optional
-             (val1 (macro-absent-obj))
-             (val2 (macro-absent-obj))
-             (val3 (macro-absent-obj))
-             #!rest
-             others)
-      (##continuation-return-aux cont val1 val2 val3 others)))
-
-  (cond ((##eq? lift1 (macro-absent-obj))
-         (##continuation-capture
-          (lambda (cont)
-            (receiver (reify-continuation cont)))))
-        ((##eq? lift2 (macro-absent-obj))
-         (##continuation-capture
-          (lambda (cont lift1)
-            (receiver (reify-continuation cont) lift1))
-          lift1))
-        ((##eq? lift3 (macro-absent-obj))
-         (##continuation-capture
-          (lambda (cont lift1 lift2)
-            (receiver (reify-continuation cont) lift1 lift2))
-          lift1
-          lift2))
-        ((##null? others)
-         (##continuation-capture
-          (lambda (cont lift1 lift2 lift3)
-            (receiver (reify-continuation cont) lift1 lift2 lift3))
-          lift1
-          lift2
-          lift3))
-        (else
-         (let ((lifts
-                (##cons lift1
-                        (##cons lift2
-                                (##cons lift3
-                                        others)))))
-           (##continuation-capture
-            (lambda (cont)
-              (##apply
-               receiver
-               (##cons (reify-continuation cont) lifts))))))))
-
-(define-prim (call-with-current-continuation
-              receiver
-              #!optional
-              (lift1 (macro-absent-obj))
-              (lift2 (macro-absent-obj))
-              (lift3 (macro-absent-obj))
+  (define-macro (reify-continuation cont)
+    `(lambda (#!optional
+              (result1 (macro-absent-obj))
               #!rest
               others)
+       (##continuation-return-aux
+        ,cont
+        (cond ((##eq? result1 (macro-absent-obj))
+               (##values))
+              ((##null? others)
+               result1)
+              (else
+               (##list->values (##cons result1 others)))))))
+
   (macro-force-vars (receiver)
     (macro-check-procedure
      receiver
      1
      (call-with-current-continuation receiver lift1 lift2 lift3 . others)
-     (cond ((##eq? lift1 (macro-absent-obj))
-            (##call-with-current-continuation receiver))
-           ((##eq? lift2 (macro-absent-obj))
-            (##call-with-current-continuation receiver lift1))
-           ((##eq? lift3 (macro-absent-obj))
-            (##call-with-current-continuation receiver lift1 lift2))
-           ((##null? others)
-            (##call-with-current-continuation receiver lift1 lift2 lift3))
+     (cond ((##not (##null? others))
+            (let ((lifts
+                   (##cons lift1
+                           (##cons lift2
+                                   (##cons lift3
+                                           others)))))
+              (##continuation-capture
+               (lambda (cont)
+                 (##apply
+                  receiver
+                  (##cons (reify-continuation cont) lifts))))))
+           ((##not (##eq? lift3 (macro-absent-obj)))
+            (##continuation-capture
+             (lambda (cont lift1 lift2 lift3)
+               (receiver (reify-continuation cont) lift1 lift2 lift3))
+             lift1
+             lift2
+             lift3))
+           ((##not (##eq? lift2 (macro-absent-obj)))
+            (##continuation-capture
+             (lambda (cont lift1 lift2)
+               (receiver (reify-continuation cont) lift1 lift2))
+             lift1
+             lift2))
+           ((##not (##eq? lift1 (macro-absent-obj)))
+            (##continuation-capture
+             (lambda (cont lift1)
+               (receiver (reify-continuation cont) lift1))
+             lift1))
            (else
-            (##apply
-             ##call-with-current-continuation
-             (##cons receiver
-                     (##cons lift1
-                             (##cons lift2
-                                     (##cons lift3
-                                             others))))))))))
+            (##continuation-capture
+             (lambda (cont)
+               (receiver (reify-continuation cont)))))))))
+
+(define call-with-current-continuation ##call-with-current-continuation)
+(##global-var-primitive-set! (##make-global-var 'call-with-current-continuation) call-with-current-continuation)
 
 (define call/cc call-with-current-continuation)
 (##global-var-primitive-set! (##make-global-var 'call/cc) call/cc)
@@ -5048,24 +5031,12 @@
     (macro-check-procedure proc 2 (continuation-graft cont proc arg1 arg2 arg3 . others)
       (##continuation-graft-aux cont proc arg1 arg2 arg3 others))))
 
-(define-prim (##continuation-return-aux cont val1 val2 val3 others)
+(define-prim (##continuation-return-aux cont results)
 
   (##declare (not interrupts-enabled))
 
   (define (continue)
-    (##continuation-return-no-winding
-     cont
-     (cond ((##eq? val1 (macro-absent-obj))
-            (##values))
-           ((##eq? val2 (macro-absent-obj))
-            val1)
-           ((##eq? val3 (macro-absent-obj))
-            (##values val1 val2))
-           ((##null? others)
-            (##values val1 val2 val3))
-           (else
-            (##list->values
-             (##cons val1 (##cons val2 (##cons val3 others))))))))
+    (##continuation-return-no-winding cont results))
 
   (let* ((src
           (macro-denv-dynwind
@@ -5082,23 +5053,33 @@
 (define-prim (##continuation-return
               cont
               #!optional
-              (val1 (macro-absent-obj))
-              (val2 (macro-absent-obj))
-              (val3 (macro-absent-obj))
+              (result1 (macro-absent-obj))
               #!rest
               others)
-  (##continuation-return-aux cont val1 val2 val3 others))
+  (##continuation-return-aux
+   cont
+   (cond ((##eq? result1 (macro-absent-obj))
+          (##values))
+         ((##null? others)
+          result1)
+         (else
+          (##list->values (##cons result1 others))))))
 
 (define-prim (continuation-return
               cont
               #!optional
-              (val1 (macro-absent-obj))
-              (val2 (macro-absent-obj))
-              (val3 (macro-absent-obj))
+              (result1 (macro-absent-obj))
               #!rest
               others)
-  (macro-check-continuation cont 1 (continuation-return cont val1 val2 val3 . others)
-    (##continuation-return-aux cont val1 val2 val3 others)))
+  (macro-check-continuation cont 1 (continuation-return cont result1 . others)
+   (##continuation-return-aux
+    cont
+    (cond ((##eq? result1 (macro-absent-obj))
+           (##values))
+          ((##null? others)
+           result1)
+          (else
+           (##list->values (##cons result1 others)))))))
 
 ;;;----------------------------------------------------------------------------
 
@@ -8141,78 +8122,61 @@
               #!rest
               others)
 
-  (define (reify-continuation cont)
-    (lambda (#!optional
-             (val1 (macro-absent-obj))
-             (val2 (macro-absent-obj))
-             (val3 (macro-absent-obj))
-             #!rest
-             others)
-      (##continuation-return-aux cont val1 val2 val3 others)))
-
-  (cond ((##eq? lift1 (macro-absent-obj))
-         (##continuation-capture
-          (lambda (cont)
-            (receiver (reify-continuation cont)))))
-        ((##eq? lift2 (macro-absent-obj))
-         (##continuation-capture
-          (lambda (cont lift1)
-            (receiver (reify-continuation cont) lift1))
-          lift1))
-        ((##eq? lift3 (macro-absent-obj))
-         (##continuation-capture
-          (lambda (cont lift1 lift2)
-            (receiver (reify-continuation cont) lift1 lift2))
-          lift1
-          lift2))
-        ((##null? others)
-         (##continuation-capture
-          (lambda (cont lift1 lift2 lift3)
-            (receiver (reify-continuation cont) lift1 lift2 lift3))
-          lift1
-          lift2
-          lift3))
-        (else
-         (let ((lifts
-                (##cons lift1
-                        (##cons lift2
-                                (##cons lift3
-                                        others)))))
-           (##continuation-capture
-            (lambda (cont)
-              (##apply
-               receiver
-               (##cons (reify-continuation cont) lifts))))))))
-
-(define-prim (call-with-current-continuation
-              receiver
-              #!optional
-              (lift1 (macro-absent-obj))
-              (lift2 (macro-absent-obj))
-              (lift3 (macro-absent-obj))
+  (define-macro (reify-continuation cont)
+    `(lambda (#!optional
+              (result1 (macro-absent-obj))
               #!rest
               others)
+       (##continuation-return-aux
+        ,cont
+        (cond ((##eq? result1 (macro-absent-obj))
+               (##values))
+              ((##null? others)
+               result1)
+              (else
+               (##list->values (##cons result1 others)))))))
+
   (macro-force-vars (receiver)
     (macro-check-procedure
      receiver
      1
      (call-with-current-continuation receiver lift1 lift2 lift3 . others)
-     (cond ((##eq? lift1 (macro-absent-obj))
-            (##call-with-current-continuation receiver))
-           ((##eq? lift2 (macro-absent-obj))
-            (##call-with-current-continuation receiver lift1))
-           ((##eq? lift3 (macro-absent-obj))
-            (##call-with-current-continuation receiver lift1 lift2))
-           ((##null? others)
-            (##call-with-current-continuation receiver lift1 lift2 lift3))
+     (cond ((##not (##null? others))
+            (let ((lifts
+                   (##cons lift1
+                           (##cons lift2
+                                   (##cons lift3
+                                           others)))))
+              (##continuation-capture
+               (lambda (cont)
+                 (##apply
+                  receiver
+                  (##cons (reify-continuation cont) lifts))))))
+           ((##not (##eq? lift3 (macro-absent-obj)))
+            (##continuation-capture
+             (lambda (cont lift1 lift2 lift3)
+               (receiver (reify-continuation cont) lift1 lift2 lift3))
+             lift1
+             lift2
+             lift3))
+           ((##not (##eq? lift2 (macro-absent-obj)))
+            (##continuation-capture
+             (lambda (cont lift1 lift2)
+               (receiver (reify-continuation cont) lift1 lift2))
+             lift1
+             lift2))
+           ((##not (##eq? lift1 (macro-absent-obj)))
+            (##continuation-capture
+             (lambda (cont lift1)
+               (receiver (reify-continuation cont) lift1))
+             lift1))
            (else
-            (##apply
-             ##call-with-current-continuation
-             (##cons receiver
-                     (##cons lift1
-                             (##cons lift2
-                                     (##cons lift3
-                                             others))))))))))
+            (##continuation-capture
+             (lambda (cont)
+               (receiver (reify-continuation cont)))))))))
+
+(define call-with-current-continuation ##call-with-current-continuation)
+(##global-var-primitive-set! (##make-global-var 'call-with-current-continuation) call-with-current-continuation)
 
 (define call/cc call-with-current-continuation)
 (##global-var-primitive-set! (##make-global-var 'call/cc) call/cc)
@@ -8560,24 +8524,12 @@
     (macro-check-procedure proc 2 (continuation-graft cont proc arg1 arg2 arg3 . others)
       (##continuation-graft-aux cont proc arg1 arg2 arg3 others))))
 
-(define-prim (##continuation-return-aux cont val1 val2 val3 others)
+(define-prim (##continuation-return-aux cont results)
 
   (##declare (not interrupts-enabled))
 
   (define (continue)
-    (##continuation-return-no-winding
-     cont
-     (cond ((##eq? val1 (macro-absent-obj))
-            (##values))
-           ((##eq? val2 (macro-absent-obj))
-            val1)
-           ((##eq? val3 (macro-absent-obj))
-            (##values val1 val2))
-           ((##null? others)
-            (##values val1 val2 val3))
-           (else
-            (##list->values
-             (##cons val1 (##cons val2 (##cons val3 others))))))))
+    (##continuation-return-no-winding cont results))
 
   (let* ((src
           (macro-denv-dynwind
@@ -8594,23 +8546,33 @@
 (define-prim (##continuation-return
               cont
               #!optional
-              (val1 (macro-absent-obj))
-              (val2 (macro-absent-obj))
-              (val3 (macro-absent-obj))
+              (result1 (macro-absent-obj))
               #!rest
               others)
-  (##continuation-return-aux cont val1 val2 val3 others))
+  (##continuation-return-aux
+   cont
+   (cond ((##eq? result1 (macro-absent-obj))
+          (##values))
+         ((##null? others)
+          result1)
+         (else
+          (##list->values (##cons result1 others))))))
 
 (define-prim (continuation-return
               cont
               #!optional
-              (val1 (macro-absent-obj))
-              (val2 (macro-absent-obj))
-              (val3 (macro-absent-obj))
+              (result1 (macro-absent-obj))
               #!rest
               others)
-  (macro-check-continuation cont 1 (continuation-return cont val1 val2 val3 . others)
-    (##continuation-return-aux cont val1 val2 val3 others)))
+  (macro-check-continuation cont 1 (continuation-return cont result1 . others)
+   (##continuation-return-aux
+    cont
+    (cond ((##eq? result1 (macro-absent-obj))
+           (##values))
+          ((##null? others)
+           result1)
+          (else
+           (##list->values (##cons result1 others)))))))
 
 ;;;----------------------------------------------------------------------------
 
