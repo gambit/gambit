@@ -2988,22 +2988,25 @@
           (if (odd? pattern) **cdr-sym **car-sym))
 
         (define (gen-tst-pair pattern var body check)
-          (new-tst source env
-            (let ((x (and check (check)))
-                  (y (gen-call-prim-vars-notsafe source env **pair?-sym (list var))))
-              (if x
-                (new-conj source env x y)
-                y))
-            (gen-call-prim-vars-notsafe source env (op-prim pattern) (list var))
-            body))
+          (let* ((x (and check (check)))
+                 (y (gen-call-prim-vars-notsafe source env **pair?-sym (list var)))
+                 (t (if x (new-conj source env x y) y))
+                 (c (gen-call-prim-vars-notsafe source env (op-prim pattern) (list var))))
+            (if body
+                (new-tst source env
+                  t
+                  c
+                  body)
+                (new-conj source env
+                  t
+                  c))))
 
         (define (gen-c...r pattern var)
           (if (< pattern 4)
             (gen-tst-pair
              pattern
              var
-             (new-cst source env
-               #f)
+             #f
              check-run-time-binding)
             (let ((vars (gen-temp-vars source '(#f))))
               (new-call source env
@@ -3012,8 +3015,7 @@
                   (gen-tst-pair
                    pattern
                    (car vars)
-                   (new-cst source env
-                     #f)
+                   #f
                    #f))
                 (list (gen-c...r (quotient pattern 2) var))))))
 
