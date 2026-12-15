@@ -333,6 +333,14 @@
          (block-compilation? (node-env (car sets)))
          (def-val (car sets)))))
 
+(define (global-ref-proc-obj node)
+  (and (ref? node)
+       (global? (ref-var node))
+       (let ((val (global-single-def (ref-var node))))
+         (if (and val (prc? val))
+             (prc-proc-obj-get val)
+             (global-standard-proc-obj node)))))
+
 (define (global-proc-obj node)
   (global-standard-proc-obj node))
 
@@ -374,7 +382,11 @@
          (let ((spec
                 ((proc-obj-specialize proc)
                  env
-                 (map (lambda (arg) (if (cst? arg) (cst-val arg) void-object))
+                 (map (lambda (arg)
+                        (if (cst? arg)
+                            (cst-val arg)
+                            (or (global-ref-proc-obj arg)
+                                void-object)))
                       args))))
            (if (eq? spec proc)
              proc

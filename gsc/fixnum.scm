@@ -510,6 +510,7 @@ fut-val
 fut?
 generative-lambda?
 global-proc-obj
+global-ref-proc-obj
 global-single-def
 global-singly-bound?
 global?
