@@ -1237,6 +1237,10 @@
 #define ___OPTIMIZED_MODULE_LIMIT @CONF_OPTIMIZED_MODULE_LIMIT@
 #endif
 
+#ifndef ___INLINE_JUMPS_LIMIT
+#define ___INLINE_JUMPS_LIMIT (___OPTIMIZED_MODULE_LIMIT/2)
+#endif
+
 #ifdef ___SINGLE_HOST
 #ifdef ___MULTIPLE_HOSTS
 #error "Define either ___SINGLE_HOST or ___MULTIPLE_HOSTS"
@@ -1439,8 +1443,8 @@
 #endif
 #else
 #ifndef ___DONT_INLINE_JUMPS
-/* Choose to inline jumps by default on clang and gcc */
-#if __clang__ || ___GNUC_VERSION
+/* Choose to inline jumps by default on clang and gcc, but not when file is large */
+#if (__clang__ || ___GNUC_VERSION) && (!defined(___SINGLE_HOST) || ___INLINE_JUMPS_LIMIT == 0 || (defined(___LBLCOUNT) && ___LBLCOUNT < ___INLINE_JUMPS_LIMIT))
 #define ___INLINE_JUMPS
 #endif
 #endif
@@ -1453,7 +1457,7 @@
 #else
 #ifndef ___DONT_TRUST_C_TCO
 /* Choose to inline jumps by default on clang and gcc on certain platforms that should support TCO */
-#if (__clang__ || ___GNUC_VERSION >= 1500000) && (defined(___CPU_x86) || defined(___CPU_aarch64))
+#if (__clang__ || ___GNUC_VERSION >= 1502000) && (defined(___CPU_x86) || defined(___CPU_aarch64))
 #define ___TRUST_C_TCO
 #endif
 #endif
