@@ -2188,14 +2188,16 @@
               (unique-name (targ-unique-name proc))
               (info (car p))
               (val-lbls (vector-ref info 1)))
+         ;; The INTRO label doubles as the fixed-arity entry.
+         (if (targ-fixed-arity proc)
+             (targ-code* (list def-hlbl (targ-make-glbl "" unique-name)))
+             (targ-code* (list def-hlbl-intro)))
          (for-each
           (lambda (lbl)
-            (if lbl
-                (let ((x (targ-make-glbl (targ-lbl-num lbl)
-                                         unique-name)))
-                  (targ-code* (list def-hlbl x)))
-                (targ-code* (list def-hlbl-intro))))
-          (cons #f val-lbls))))
+            (targ-code* (list def-hlbl
+                              (targ-make-glbl (targ-lbl-num lbl)
+                                              unique-name))))
+          val-lbls)))
      objs)
 
     (targ-code* (list end-hlbl))))

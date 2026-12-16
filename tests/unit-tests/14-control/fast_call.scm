@@ -1,5 +1,7 @@
 (include "#.scm")
 
+;; Let the compiler recognize ##fast-call while keeping the globals visible.
+(declare (extended-bindings))
 (define (zero) 0)
 (define (six a b c d e f) (list a b c d e f))
 (define (count-down n)

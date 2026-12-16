@@ -8947,11 +8947,16 @@ ___JUMPINTHOST(___NOTHING,___FIXED_ENTRY_PC,lbl,host)
 
 #endif
 
-/* A primitive with a single fixed call pattern, or a global supplied
-   explicitly to ##fast-call. Keep the ordinary entry on other targets. */
-#if defined(___FIXED_ENTRY_PC) && !defined(___SAFE_CALLS) && defined(___INLINE_JUMPS)
+/* For a known fixed-arity primitive or an explicit ##fast-call, the
+   INTRO immediately before the procedure holds its unchecked label.
+   Both host modes can use the normal indirect goto at host entry. */
+#if defined(___USE_PROPER_TAIL_CALL_EXCLUSIVELY_TO_EXIT_HOST) && ___HOST_PROC_PARAMS_IN_REGS >= ___HOST_PROC_PARAMS_THRESHOLD_PC && \
+    defined(___USE_LABEL_VALUES) && !defined(___SAFE_CALLS) && defined(___INLINE_JUMPS)
 #define ___JUMPPRMFIXED(nargs,val) \
-___JUMPINTHOST(___NOTHING,___FIXED_ENTRY_PC,_,___LABEL_HOST_GET(val))
+{ ___temp = (val); \
+  ___pc = ___temp - ___LABEL_SIZE * ___WS; \
+  ___HOST_PROC_UPDATE_PC_ALL \
+  ___TAIL_CALL_VOID(___LABEL_HOST_GET(___temp)(___HOST_PROC_PARAMS_ID)); }
 #define ___JUMPGLOFIXED(nargs,i,glo) \
 { ___SELF=___GLO(i,glo); \
   ___JUMPPRMFIXED(nargs,___LABEL_ENTRY_GET(___SELF)) }

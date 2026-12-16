@@ -1778,37 +1778,49 @@ ___module_struct *module;)
               fixrefs (module, ___SUBTYPED_TO(lbl, ___LABEL_INFO), 1);
 
 #ifdef ___SUPPORT_LABEL_VALUES
-              if (hlbl_ptr != 0)
-                hlbl_ptr++; /* skip INTRO label */
-#endif
-            }
-          else
-            {
-#ifdef ___SUPPORT_LABEL_VALUES
+              /* Share the info word between the procedure name and
+                 optional debugging information.  This frees host_label
+                 for the fixed-arity entry without enlarging labels. */
+              {
+                ___SCMOBJ name = ___LABEL_NAME_GET(lbl);
+                ___SCMOBJ info = ___LABEL_INFO_GET(lbl);
+
+                if (info != ___FAL)
+                  {
+                    name = ___make_pair (NULL, name, info);
+                    if (___FIXNUMP(name))
+                      return name;
+                  }
+
+                ___LABEL_INFO_SET(lbl, name);
+              }
+
               if (flags & ___USES_INDIRECT_GOTO)
                 {
-                  /*
-                   * The module uses the indirect goto statement, so
-                   * we must call the current C host function to get
-                   * the table of goto labels used to initialize the
-                   * label structures.  This should be done once per C
-                   * host function.
-                   */
+                  /* The procedure label following INTRO identifies the
+                     host.  Retrieve its table once per host, starting
+                     with the fixed entry, then the ordinary entry. */
+                  ___host host = ___LABEL_HOST_GET(lbl + ___LABEL_SIZE * ___WS);
 
-                  if (___LABEL_HOST_GET(lbl) != current_host)
+                  if (host != current_host)
                     {
-                      ___ps->pc = ___FIX(0); /* special marker indicating that */
-                                             /* we want the goto labels */
-
-                      current_host = ___LABEL_HOST_GET(lbl);
+                      ___ps->pc = ___FIX(0);
+                      current_host = host;
                       current_host (___HOST_PROC_PARAMS_PS);
                       hlbl_ptr = ___CAST(void**,___ps->pc);
-                      hlbl_ptr++; /* skip INTRO label */
                     }
 
                   ___LABEL_HOST_LABEL_SET(lbl,
                                           ___CAST_VOIDPTR_TO_FAKEVOIDPTR(*hlbl_ptr++));
                 }
+#endif
+            }
+          else
+            {
+#ifdef ___SUPPORT_LABEL_VALUES
+              if (hlbl_ptr != 0)
+                ___LABEL_HOST_LABEL_SET(lbl,
+                                        ___CAST_VOIDPTR_TO_FAKEVOIDPTR(*hlbl_ptr++));
 #endif
 
               /*
@@ -4360,7 +4372,15 @@ ___SCMOBJ proc;)
 
 #endif
 
+#ifdef ___SUPPORT_LABEL_VALUES
+  {
+    ___SCMOBJ ___temp;
+    ___SCMOBJ info = ___LABEL_INFO_GET(___subprocedure_parent_intro (proc));
+    return ___PAIRP(info) ? ___CDR(info) : ___FAL;
+  }
+#else
   return ___LABEL_INFO_GET(___subprocedure_parent_intro (proc));
+#endif
 }
 
 
@@ -4376,7 +4396,15 @@ ___SCMOBJ proc;)
 
 #endif
 
+#ifdef ___SUPPORT_LABEL_VALUES
+  {
+    ___SCMOBJ ___temp;
+    ___SCMOBJ info = ___LABEL_INFO_GET(___subprocedure_parent_intro (proc));
+    return ___PAIRP(info) ? ___CAR(info) : info;
+  }
+#else
   return ___LABEL_NAME_GET(___subprocedure_parent_intro (proc));
+#endif
 }
 
 
