@@ -8951,16 +8951,25 @@ ___JUMPINTHOST(___NOTHING,___FIXED_ENTRY_PC,lbl,host)
 #define ___JUMPEXTNOTSAFE(nargs,val) \
 {nargs ___SELF=val; \
 ___JUMPEXT(___LABEL_ENTRY_GET(___SELF))}
-#define ___JUMPPRM(nargs,val){nargs ___JUMP(val)}
+/* Indirect calls and returns usually leave the current procedure.  With
+   one host per procedure and proper tail calls, even a jump back to the
+   current host can use the normal host entry. */
+#if defined(___MULTIPLE_HOSTS) && defined(___USE_PROPER_TAIL_CALL_EXCLUSIVELY_TO_EXIT_HOST) && defined(___INLINE_JUMPS)
+#define ___JUMPCALL(val){___pc=(val); ___EXIT_HOST();}
+#define ___JUMPRET(val)___JUMPCALL(val)
+#else
+#define ___JUMPCALL(val)___JUMP(val)
 #ifdef ___INLINE_JUMPS
 #define ___JUMPRET(val)___JUMPFAST(val)
 #else
 #define ___JUMPRET(val)___JUMP(val)
 #endif
+#endif
 
+#define ___JUMPPRM(nargs,val){nargs ___JUMPCALL(val)}
 #define ___JUMPNOTSAFE(nargs,val) \
 {nargs ___SELF=val; \
-___JUMP(___LABEL_ENTRY_GET(___SELF))}
+___JUMPCALL(___LABEL_ENTRY_GET(___SELF))}
 
 #define ___JUMPSAFE(nargs,val) ___JUMPNOTSAFE(nargs,val) /***************/
 
@@ -8969,12 +8978,12 @@ ___JUMP(___LABEL_ENTRY_GET(___SELF))}
 #define ___JUMPGENSAFE(nargs,val) \
 {nargs ___SELF=val; \
 if (___EXPECT_TRUE(___PROCEDUREP(___SELF))) \
-  ___JUMP(___LABEL_ENTRY_GET(___SELF)) \
+  ___JUMPCALL(___LABEL_ENTRY_GET(___SELF)) \
 ___ps->temp1=___SELF;___JUMPEXTPRM(___NOTHING,___ps->handler_not_proc)}
 #define ___JUMPGLOSAFE(nargs,i,glo) \
 {nargs ___SELF=___GLO(i,glo); \
 if (___EXPECT_TRUE(___PROCEDUREP(___SELF))) \
-  ___JUMP(___LABEL_ENTRY_GET(___SELF)) \
+  ___JUMPCALL(___LABEL_ENTRY_GET(___SELF)) \
 ___ps->temp4=___CAST_WORD(&___GLOSTRUCT(i,glo));___JUMPEXTPRM(___NOTHING,___ps->handler_not_proc_glo)}
 
 #ifdef ___NOT_SAFE_CALLS
