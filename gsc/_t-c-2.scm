@@ -1375,21 +1375,23 @@
                           (list "JUMPPRM"
                                 set-nargs
                                 x))
-                         (let ((name (proc-obj-name proc))
-                               (unique-name (targ-unique-name proc)))
+                         (let* ((unique-name (targ-unique-name proc))
+                                (host (targ-c-id-host unique-name)))
                            (if (targ-arg-check-avoidable? proc nb-args)
                                (targ-emit
-                                (list "JUMPINT"
+                                (list "JUMPINTFIXED"
                                       set-nargs
                                       x
-                                      (targ-make-glbl "" unique-name)))
+                                      (targ-make-glbl "" unique-name)
+                                      host))
                                (targ-emit
                                 (list 'seq
                                       set-nargs
-                                      (list "JUMPINT"
+                                      (list "JUMPINTHOST"
                                             '("NOTHING")
                                             x
-                                            (targ-make-glbl 0 unique-name))))))))))
+                                            (targ-make-glbl 0 unique-name)
+                                            host)))))))))
               ((glo? opnd)
 ;;               (targ-repr-exit-block! #f)
                (let ((name (glo-name opnd)))
@@ -1414,12 +1416,13 @@
 ;;        (targ-repr-end-block!)
 ))))
 
-(define (targ-arg-check-avoidable? proc nb-args)
+(define (targ-fixed-arity proc)
   (let ((x (proc-obj-call-pat proc)))
-    (if (and (pair? x) (null? (cdr x))) ; proc accepts a fixed nb of args?
-      (let ((arg-count (car x)))
-        (= arg-count nb-args))          ; nb of arguments = nb of parameters?
-      #f)))
+    (and (pair? x) (null? (cdr x)) (car x))))
+
+(define (targ-arg-check-avoidable? proc nb-args)
+  (let ((arity (targ-fixed-arity proc)))
+    (and arity (= arity nb-args))))
 
 ;;;----------------------------------------------------------------------------
 

@@ -1885,6 +1885,13 @@
 
   (targ-line)
 
+  ;; A local jump may target a host defined later in this module.
+  (for-each
+   (lambda (obj)
+     (targ-code* (list "DECL_P_HOST"
+                       (targ-c-id-host (targ-unique-name (car obj))))))
+   objs)
+
   (targ-begin-cod targ-module-rd-res targ-module-wr-res
                   "BEGIN_M_COD" #t
                   "BEGIN_M_HLBL" "DEF_M_HLBL_INTRO" "DEF_M_HLBL" "END_M_HLBL"
@@ -2087,6 +2094,9 @@
                     "BEGIN_P_COD" #f
                     "BEGIN_P_HLBL" "DEF_P_HLBL_INTRO" "DEF_P_HLBL" "END_P_HLBL"
                     (list obj))
+
+    (if (targ-fixed-arity proc)
+        (targ-code* (list "FIXED_ENTRY" (targ-make-glbl "" unique-name))))
 
     (targ-code* '("BEGIN_P_SW"))
 

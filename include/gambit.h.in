@@ -8914,6 +8914,39 @@ switch (na) \
 #define ___GOTO(lbl)goto lbl;
 #define ___IF_GOTO(test,lbl)if (test) ___GOTO(lbl)
 #define ___JUMPINT(nargs,prc,lbl)___SM(___GOTO(lbl),{nargs ___JUMP(prc)})
+
+#if defined(___MULTIPLE_HOSTS) && defined(___USE_PROPER_TAIL_CALL_EXCLUSIVELY_TO_EXIT_HOST)
+
+/* For a known procedure in this module the host is known too. */
+#define ___DECL_P_HOST(host) ___HIDDEN void host(___HOST_PROC_PARAMS_ANSI);
+#define ___JUMPINTHOST(nargs,prc,lbl,host) \
+{ nargs ___pc = prc; \
+  ___HOST_PROC_UPDATE_PC_ALL \
+  ___TAIL_CALL_VOID(host(___HOST_PROC_PARAMS_ID)); }
+
+#else
+
+#define ___DECL_P_HOST(host)
+#define ___JUMPINTHOST(nargs,prc,lbl,host)___JUMPINT(nargs,prc,lbl)
+
+#endif
+
+#if defined(___MULTIPLE_HOSTS) && defined(___USE_PROPER_TAIL_CALL_EXCLUSIVELY_TO_EXIT_HOST) && ___HOST_PROC_PARAMS_IN_REGS >= ___HOST_PROC_PARAMS_THRESHOLD_PC
+
+/* The local caller proved the arity. Pass a non-label PC in the host
+   argument only. Zero is already reserved for label table setup. */
+#define ___FIXED_ENTRY_PC ___FIX(1)
+#define ___FIXED_ENTRY(lbl) if (___pc == ___FIXED_ENTRY_PC) goto lbl;
+#define ___JUMPINTFIXED(nargs,prc,lbl,host) \
+___JUMPINTHOST(___NOTHING,___FIXED_ENTRY_PC,lbl,host)
+
+#else
+
+#define ___FIXED_ENTRY(lbl)
+#define ___JUMPINTFIXED(nargs,prc,lbl,host)___JUMPINTHOST(nargs,prc,lbl,host)
+
+#endif
+
 #define ___JUMPEXTPRM(nargs,val){nargs ___JUMPEXT(val)}
 #define ___JUMPEXTNOTSAFE(nargs,val) \
 {nargs ___SELF=val; \
