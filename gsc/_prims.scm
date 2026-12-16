@@ -1564,6 +1564,7 @@
 ("procedure?"                         (1)   #f 0     0    boolean ieee)
 ("##procedure?"                       (1)   #f ()    0    boolean extended)
 ("apply"                              2     #t 0     0    (#f)    ieee)
+("##fast-call"                        1     #t ()    0    (#f)    extended)
 ("##apply"                            2     #t ()    0    (#f)    extended)
 ("map"                                2     #t 0     0    list    ieee)
 ("##map"                              2     #t ()    0    list    extended)

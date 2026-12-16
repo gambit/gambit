@@ -463,13 +463,15 @@
 (define (switch-case-obj switch-case) (car switch-case))
 (define (switch-case-lbl switch-case) (cdr switch-case))
 
-(define (make-jump opnd ret nb-args poll? safe? frame comment)
-  (vector 'jump frame comment opnd ret nb-args poll? safe?))
+(define (make-jump opnd ret nb-args poll? check frame comment)
+  (vector 'jump frame comment opnd ret nb-args poll? check))
 (define (jump-opnd gvm-instr)    (vector-ref gvm-instr 3))
 (define (jump-ret gvm-instr)     (vector-ref gvm-instr 4))
 (define (jump-nb-args gvm-instr) (vector-ref gvm-instr 5))
 (define (jump-poll? gvm-instr)   (vector-ref gvm-instr 6))
-(define (jump-safe? gvm-instr)   (vector-ref gvm-instr 7))
+;; #t checks the procedure, #f trusts it, and fixed also trusts its arity.
+(define (jump-check gvm-instr)   (vector-ref gvm-instr 7))
+(define (jump-safe? gvm-instr)   (eq? (jump-check gvm-instr) #t))
 (define (first-class-jump? gvm-instr) (jump-nb-args gvm-instr))
 
 (define (make-comment)
@@ -622,7 +624,7 @@
       (and (jump-ret instr) (replacement-lbl-num (jump-ret instr)))
       (jump-nb-args instr)
       (jump-poll? instr)
-      (jump-safe? instr)
+      (jump-check instr)
       (gvm-instr-frame instr)
       (gvm-instr-comment instr)))
 
@@ -1017,7 +1019,7 @@
                                        new-ret
                                        (jump-nb-args last-branch)
                                        new-poll?
-                                       (jump-safe? last-branch)
+                                       (jump-check last-branch)
                                        new-frame
                                        (gvm-instr-comment last-branch))))))
 
@@ -1044,7 +1046,7 @@
                                   new-ret
                                   (jump-nb-args branch)
                                   new-poll?
-                                  (jump-safe? branch)
+                                  (jump-check branch)
                                   (frame-truncate
                                    (gvm-instr-frame branch)
                                    fs)
@@ -1451,8 +1453,8 @@
                            (jump-nb-args instr2))
                      (eq? (jump-poll? instr1)
                           (jump-poll? instr2))
-                     (eq? (jump-safe? instr1)
-                          (jump-safe? instr2))))
+                     (eq? (jump-check instr1)
+                          (jump-check instr2))))
 
                (else
                 (compiler-internal-error

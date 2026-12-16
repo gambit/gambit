@@ -3213,8 +3213,12 @@
 ;; generate code for a procedure call
 
 (define (gen-call node live reason)
-  (let* ((oper (app-oper node))
-         (args (app-args node))
+  ;; Keep the normal argument placement and tail-call machinery. Only the
+  ;; jump to an externally supplied entry needs an explicit arity proof.
+  (let* ((callee (app->specialized-proc node))
+         (fixed? (and callee (eq? callee **fast-call-proc-obj)))
+         (oper (if fixed? (car (app-args node)) (app-oper node)))
+         (args (if fixed? (cdr (app-args node)) (app-args node)))
          (nb-args (length args)))
 
     (if (and (prc? oper) ; applying a lambda-expr is like a 'let' or 'letrec'
@@ -3223,7 +3227,7 @@
 
       (gen-let oper args live reason)
 
-      (let ((proc (app->specialized-proc node)))
+      (let ((proc (if fixed? (specialize-app oper args (node-env node)) callee)))
         (if (and proc
                  (or ((proc-obj-inlinable? proc) (node-env node))
                      (and (reason-pred? reason)
@@ -3674,12 +3678,13 @@
                                     return-lbl
                                     (if local-proc-info #f nb-args)
                                     #f
-                                    (and (safe? (node-env node))
-                                         (not local-proc-info)
-                                         (not (and (obj? opnd)
-                                                   (let ((val (obj-val opnd)))
-                                                     (and (proc-obj? val)
-                                                          (proc-obj-primitive? val))))))
+                                    (cond (local-proc-info #f)
+                                          (fixed? 'fixed)
+                                          (else
+                                           (and (safe? (node-env node))
+                                                (not (and (obj? opnd)
+                                                          (proc-obj? (obj-val opnd))
+                                                          (proc-obj-primitive? (obj-val opnd)))))))
                                     (current-frame
                                      (if return-lbl
                                          (let ((ret-v (make-temp-var 0)))

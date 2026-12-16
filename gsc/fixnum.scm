@@ -738,6 +738,7 @@ jump-nb-args
 jump-opnd
 jump-poll?
 jump-ret
+jump-check
 jump-safe?
 label-entry-closed?
 label-entry-keys
@@ -844,6 +845,7 @@ virtual.end!
 (namespace ("c#"
 **dead-end-proc-obj
 **eq?-proc-obj
+**fast-call-proc-obj
 **identity-proc-obj
 **not-proc-obj
 **quasi-cons-proc-obj

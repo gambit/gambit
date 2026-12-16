@@ -680,7 +680,7 @@
                     (jump-ret gvm-instr)
                     (jump-nb-args gvm-instr)
                     (jump-poll? gvm-instr)
-                    (jump-safe? gvm-instr)
+                    (jump-check gvm-instr)
                     (next-lbl)))
 
     (else
@@ -1319,7 +1319,9 @@
 
 ;;; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-(define (targ-gen-jump opnd ret nb-args poll? safe? next-lbl)
+(define (targ-gen-jump opnd ret nb-args poll? check next-lbl)
+
+  (define safe? (eq? check #t))
 
   (if ret ;; a return address needs to be passed?
       (begin
@@ -1399,7 +1401,9 @@
                (let ((name (glo-name opnd)))
                  (targ-wr-reg (+ (targ-nb-arg-regs) 1))
                  (targ-emit
-                  (list (if safe? "JUMPGLOSAFE" "JUMPGLONOTSAFE")
+                  (list (cond ((eq? check 'fixed) "JUMPGLOFIXED")
+                              (safe? "JUMPGLOSAFE")
+                              (else "JUMPGLONOTSAFE"))
                         (if nb-args set-nargs '("NOTHING"))
                         (targ-use-glo name #f)
                         (targ-c-id-glo (symbol->string name))))))

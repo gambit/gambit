@@ -425,6 +425,9 @@
   (set! **dead-end-proc-obj
         (target.prim-info **dead-end-sym))
 
+  (set! **fast-call-proc-obj
+        (target.prim-info (string->canonical-symbol "##fast-call")))
+
   (set! **identity-proc-obj
         (target.prim-info **identity-sym))
 
@@ -475,6 +478,7 @@
 (define (target-unselect!)
 
   (set! **dead-end-proc-obj           #f)
+  (set! **fast-call-proc-obj          #f)
   (set! **identity-proc-obj           #f)
   (set! **not-proc-obj                #f)
   (set! **eq?-proc-obj                #f)
@@ -511,6 +515,7 @@
 ;; procedures defined in back-end:
 
 (define **dead-end-proc-obj           #f)  ;; ##dead-end
+(define **fast-call-proc-obj          #f)  ;; ##fast-call
 (define **identity-proc-obj           #f)  ;; ##identity
 (define **not-proc-obj                #f)  ;; ##not
 (define **eq?-proc-obj                #f)  ;; ##eq?

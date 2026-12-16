@@ -2988,6 +2988,11 @@ end-of-code
 
 ;;; Apply.
 
+;; The caller guarantees a fixed entry matching the number of operands.
+;; Interpreted and first-class uses follow the ordinary calling convention.
+(define-prim (##fast-call proc . args)
+  (##apply proc args))
+
 (define-prim (##apply proc arg1 . rest)
 
   (##declare (not inline))
