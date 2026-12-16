@@ -1793,8 +1793,8 @@ Optional Features:
                           (default is NO)
   --enable-inline-jumps   generate inline code for jumps (default depends on
                           platform)
-  --enable-trust-c-tco    trust C compiler does TCO properly (default depends
-                          on C compiler)
+  --enable-trust-c-tco    Force trusting C compiler does TCO properly (default
+                          depends on platform)
   --enable-gcc-opts       use expensive GCC optimizations (default is NO)
   --enable-gnu-gcc-specific-options
                           use GNU GCC specific options (default is YES)

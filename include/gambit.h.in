@@ -1238,7 +1238,7 @@
 #endif
 
 #ifndef ___INLINE_JUMPS_LIMIT
-#define ___INLINE_JUMPS_LIMIT (___OPTIMIZED_MODULE_LIMIT/2)
+#define ___INLINE_JUMPS_LIMIT ((___OPTIMIZED_MODULE_LIMIT+4)/5)
 #endif
 
 #ifdef ___SINGLE_HOST
@@ -1444,7 +1444,7 @@
 #else
 #ifndef ___DONT_INLINE_JUMPS
 /* Choose to inline jumps by default on clang and gcc, but not when file is large */
-#if (__clang__ || ___GNUC_VERSION) && (!defined(___SINGLE_HOST) || ___INLINE_JUMPS_LIMIT == 0 || (defined(___LBLCOUNT) && ___LBLCOUNT < ___INLINE_JUMPS_LIMIT))
+#if (__clang__ || ___GNUC_VERSION) && (___INLINE_JUMPS_LIMIT == 0 || (defined(___LBLCOUNT) && ___LBLCOUNT < ___INLINE_JUMPS_LIMIT))
 #define ___INLINE_JUMPS
 #endif
 #endif
@@ -8919,10 +8919,10 @@ switch (na) \
 {nargs ___SELF=val; \
 ___JUMPEXT(___LABEL_ENTRY_GET(___SELF))}
 #define ___JUMPPRM(nargs,val){nargs ___JUMP(val)}
-#ifdef ___DONT_INLINE_JUMPS
-#define ___JUMPRET(val)___JUMP(val)
-#else
+#ifdef ___INLINE_JUMPS
 #define ___JUMPRET(val)___JUMPFAST(val)
+#else
+#define ___JUMPRET(val)___JUMP(val)
 #endif
 
 #define ___JUMPNOTSAFE(nargs,val) \

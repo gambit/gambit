@@ -203,7 +203,8 @@ The configure options which are specific to the Gambit system are:
                           lowering of the optimization level; N=20000 is the
                           default)
   --enable-c-opt[=level]  use higher C optimization level
-  --enable-trust-c-tco    trust C compiler does TCO properly (default is NO)
+  --enable-trust-c-tco    force trusting C compiler does TCO properly (default
+                          depends on platform)
   --enable-gcc-opts       use expensive GCC optimizations
   --enable-gnu-gcc-specific-options
                           use GNU GCC specific options (default=YES)
@@ -239,7 +240,8 @@ The configure options which are specific to the Gambit system are:
   --enable-coverage       build system to accumulate coverage statistics
   --enable-feedback1      build system to accumulate trial run data
   --enable-feedback2      build system using trial run feedback
-  --enable-inline-jumps   generate inline code for jumps
+  --enable-inline-jumps   generate inline code for jumps (default depends
+                          on platform)
   --enable-char-size=N    Scheme character size in bytes (N = 1, 2 or 4)
   --enable-path-encoding=utf8|latin1|ucs2|ucs4|wchar|native
                           filesystem path encoding (default is ucs2 on Windows

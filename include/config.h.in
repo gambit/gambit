@@ -43,11 +43,17 @@
 /* Define as 1 if you want to mix the execution of C and machine code.  */
 #undef ___SUPPORT_LOWLEVEL_EXEC
 
-/* Define as 1 if you want trampoline jumps to be inlined.  */
+/* Define as 1 to force inlining trampoline jumps.  */
 #undef ___INLINE_JUMPS
 
-/* Define as 1 if you trust the C compiler does TCO properly */
+/* Define as 1 to force not inlining trampoline jumps.  */
+#undef ___DONT_INLINE_JUMPS
+
+/* Define as 1 to force trusting the C compiler does TCO properly */
 #undef ___TRUST_C_TCO
+
+/* Define as 1 to force not trusting the C compiler does TCO properly */
+#undef ___DONT_TRUST_C_TCO
 
 /* Define as 1 if you want to compile as a shared library.  */
 #undef ___SHARED

@@ -574,16 +574,16 @@ fi
 
 AC_ARG_ENABLE(trust-c-tco,
               AS_HELP_STRING([--enable-trust-c-tco],
-                             [trust C compiler does TCO properly (default depends on C compiler)]),
+                             [Force trusting C compiler does TCO properly (default depends on platform)]),
               ENABLE_TRUST_C_TCO=$enableval,
               ENABLE_TRUST_C_TCO=default)
 
 if test "$ENABLE_TRUST_C_TCO" = yes; then
-  AC_DEFINE([___TRUST_C_TCO],[],[Trust C compiler does TCO properly])
+  AC_DEFINE([___TRUST_C_TCO],[],[Force trusting C compiler does TCO properly])
   DEFS_OBJ_DYN_LIB_EXE="$DEFS_OBJ_DYN_LIB_EXE -D___TRUST_C_TCO"
 else
 if test "$ENABLE_TRUST_C_TCO" = no; then
-  AC_DEFINE([___DONT_TRUST_C_TCO],[],[Trust C compiler does TCO properly])
+  AC_DEFINE([___DONT_TRUST_C_TCO],[],[Force not trusting C compiler does TCO properly])
   DEFS_OBJ_DYN_LIB_EXE="$DEFS_OBJ_DYN_LIB_EXE -D___DONT_TRUST_C_TCO"
 fi
 fi
