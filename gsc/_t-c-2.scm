@@ -185,6 +185,10 @@
     (targ-emit
       (targ-adjust-stack (targ-align-frame (+ fs targ-frame-reserve))))
 
+    ;; The C conversion writes the result in the processor state.
+    ;; Reload it even when there was no argument in the result register.
+    (targ-rd-reg (reg-num target.proc-result))
+
     (let ((code (list 'append (c-proc-body c-proc))))
       (if targ-inline-c-proc? ;; should C code be inlined?
 

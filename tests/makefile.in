@@ -73,7 +73,7 @@ mandir = @mandir@
 RCFILES = makefile.in \
 debug.scm error.scm r4rstest.scm mix.scm mem.scm client.c server.scm server.h \
 test1.ok test2.ok test3.ok test4.ok test5.ok test6.ok test7.ok \
-test8.ok test9.ok test10.scm input run-unit-tests.scm
+test8.ok test9.ok test10.scm input run-unit-tests.scm c-lambda-result.scm
 
 GENDISTFILES =
 
@@ -158,6 +158,8 @@ test7:
 	@SETDLPATH@ ./mem@exe@ -:m1,h7000,p1 > test7.out
 	diff $(srcdirpfx)test7.ok test7.out && \
 	  rm -f test7.out mem.c mem_.c mem@obj@ mem_@obj@ mem@exe@
+	@SETDLPATH@ $(rootfromhere)/gsc/gsc@exe@ -:~~bin=$(srcdirpfx)$(rootfromhere)/bin,~~lib=$(GAMBITDIR_LIB),~~include=$(GAMBITDIR_INCLUDE) -f -exe -o c-lambda-result@exe@ $(srcdirpfx)c-lambda-result.scm
+	@SETDLPATH@ ./c-lambda-result@exe@ -:dq && rm -f c-lambda-result@exe@
 
 test8:
 	@echo "------------ TEST 8 (use C-interface to implement a Scheme server)"
