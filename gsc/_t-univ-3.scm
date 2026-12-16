@@ -2944,7 +2944,10 @@ Ruby:
 (define (univ-emit-float-expt ctx expr1 expr2)
   (case (target-name (ctx-target ctx))
 
-    ((js python php java)
+    ((js)
+     (^call-prim (^rts-method-use 'expt) expr1 expr2))
+
+    ((python php java)
      (^float-math 'pow expr1 expr2))
 
     ((ruby)

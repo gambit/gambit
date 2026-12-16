@@ -137,6 +137,14 @@
 (test-eqv 1. (expt 1. +nan.0))
 (test-eqv 1 (expt 1 +nan.0))
 
+;; flexpt has these special cases of the C pow function on all targets
+(test-eqv 1. (flexpt 1. +nan.0))
+(test-eqv 1. (flexpt 1. +inf.0))
+(test-eqv 1. (flexpt 1. -inf.0))
+(test-eqv 1. (flexpt -1. +inf.0))
+(test-eqv 1. (flexpt -1. -inf.0))
+(test-eqv 1024. (flexpt 2. 10.))
+
 ;;     pow(base, ±0) returns 1 for any base, even when base is NaN
 (test-eqv 1. (expt +nan.0 0.))
 (test-eqv 1. (expt +nan.0 -0.))

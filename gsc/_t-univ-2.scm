@@ -5848,6 +5848,33 @@ EOF
            (compiler-internal-error
             "univ-rtlib-feature ldexp, unknown target"))))))
 
+    ((expt)
+     (rts-method
+      'expt
+      '(public)
+      'f64
+      (list (univ-field 'base 'f64)
+            (univ-field 'exponent 'f64))
+      "\n"
+      '()
+      (lambda (ctx)
+        (case (target-name (ctx-target ctx))
+          ((js)
+           ;; Math.pow returns NaN where the pow function of C returns 1:
+           ;; pow(1, y) for any y, even NaN, and pow(-1, +/-infinity)
+           "
+            if (base === 1 ||
+                (base === -1 && Math.abs(exponent) === Infinity)) {
+              return 1;
+            }
+            return Math.pow(base, exponent);
+           ")
+          ((go)
+           (^ "~~~TODO2:expt~~~"))
+          (else
+           (compiler-internal-error
+            "univ-rtlib-feature expt, unknown target"))))))
+
     ((expm1)
      (rts-method
       'expm1
