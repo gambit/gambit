@@ -6491,6 +6491,17 @@
               result))))
    type-patterns))
 
+(define (constant-vals args)
+  (let loop ((args args) (rev-result '()))
+    (if (pair? args)
+        (let ((arg (car args)))
+          (if (cst? arg)
+              (loop (cdr args) (cons (cst-val arg) rev-result))
+              (let ((x (global-ref-proc-obj arg)))
+                (and x
+                     (loop (cdr args) (cons x rev-result))))))
+        (reverse rev-result))))
+
 (define (constant-folder-with-ptree-maker ptree-maker type-patterns)
   (let ((type-patterns
          (if (null? type-patterns)
@@ -6510,8 +6521,8 @@
                       (match? (cdr args) type-pattern))))
           (not (pair? type-pattern))))
 
-      (and (every? cst? args) ; are all arguments constants?
-           (let ((arg-vals (map cst-val args)))
+      (let ((arg-vals (constant-vals args)))
+        (and arg-vals ;; are all arguments constants?
              (let loop ((type-pats type-patterns))
                (if (pair? type-pats)
                  (if (match? arg-vals (car type-pats))
@@ -6521,18 +6532,18 @@
 
 (define (constant-folder-ref op get-length type?)
   (lambda (ptree args)
-    (and (every? cst? args) ; are all arguments constants?
-         (let* ((arg-vals (map cst-val args))
-                (vect (car arg-vals))
-                (index (cadr arg-vals)))
-           (and (type? vect)
-                (integer? index)
-                (exact? index)
-                (not (< index 0))
-                (< index (get-length vect))
-                (let ((result (op vect index)))
-                  (new-cst (node-source ptree) (node-env ptree)
-                    result)))))))
+    (let ((arg-vals (constant-vals args)))
+      (and arg-vals ;; are all arguments constants?
+           (let ((vect (car arg-vals))
+                 (index (cadr arg-vals)))
+             (and (type? vect)
+                  (integer? index)
+                  (exact? index)
+                  (not (< index 0))
+                  (< index (get-length vect))
+                  (let ((result (op vect index)))
+                    (new-cst (node-source ptree) (node-env ptree)
+                      result))))))))
 
 (define (num? obj) (targ-number? obj)) ;; TODO: remove dependency on C back-end
 (define (nz-num? obj) (targ-nonzero-number? obj)) ;; TODO: remove dependency on C back-end
