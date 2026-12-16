@@ -5817,8 +5817,6 @@ EOF
             var exponent = bits - 1022;
             return exponent - 1;
            ")
-          ((go)
-           (^ "~~~TODO2:ilogb~~~"))
           (else
            (compiler-internal-error
             "univ-rtlib-feature ilogb, unknown target"))))))
@@ -5842,15 +5840,13 @@ EOF
               result *= Math.pow(2, Math.floor((exponent + i) / steps));
             return result;
            ")
-          ((go)
-           (^ "~~~TODO2:ldexp~~~"))
           (else
            (compiler-internal-error
             "univ-rtlib-feature ldexp, unknown target"))))))
 
-    ((expt)
+    ((pow)
      (rts-method
-      'expt
+      'pow
       '(public)
       'f64
       (list (univ-field 'base 'f64)
@@ -5869,11 +5865,9 @@ EOF
             }
             return Math.pow(base, exponent);
            ")
-          ((go)
-           (^ "~~~TODO2:expt~~~"))
           (else
            (compiler-internal-error
-            "univ-rtlib-feature expt, unknown target"))))))
+            "univ-rtlib-feature pow, unknown target"))))))
 
     ((expm1)
      (rts-method
