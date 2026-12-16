@@ -1343,6 +1343,11 @@
                              (lambda (ctx)
                                (^int poll-interval))))
 
+  (univ-define-rtlib-feature 'returncount
+   (univ-rtlib-feature-field 'int
+                             (lambda (ctx)
+                               (^int univ-return-interval))))
+
   (univ-define-rtlib-feature 'poll
    (univ-rtlib-feature-method
     '(public)
