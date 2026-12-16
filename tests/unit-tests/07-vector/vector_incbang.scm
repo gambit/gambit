@@ -1,5 +1,11 @@
 (include "#.scm")
 
+;; The two-argument inliner and the first-class procedure both default to 1.
+(define vect0 (vector 0))
+(test-equal 0 (##vector-inc! vect0 0))
+(test-equal 1 (apply ##vector-inc! (list vect0 0)))
+(test-equal 2 (vector-ref vect0 0))
+
 (define vect1 (vector 11 22 33))
 (define vect2 (vector 11 22 33))
 
