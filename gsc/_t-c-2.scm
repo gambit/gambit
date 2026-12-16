@@ -1372,7 +1372,9 @@
                      (if (and (not (proc-obj-code proc))
                               (proc-obj-primitive? proc))
                          (targ-emit
-                          (list "JUMPPRM"
+                          (list (if (targ-arg-check-avoidable? proc nb-args)
+                                    "JUMPPRMFIXED"
+                                    "JUMPPRM")
                                 set-nargs
                                 x))
                          (let* ((unique-name (targ-unique-name proc))

@@ -8947,6 +8947,14 @@ ___JUMPINTHOST(___NOTHING,___FIXED_ENTRY_PC,lbl,host)
 
 #endif
 
+/* A primitive with a single fixed call pattern. */
+#if defined(___FIXED_ENTRY_PC) && !defined(___SAFE_CALLS) && defined(___INLINE_JUMPS)
+#define ___JUMPPRMFIXED(nargs,val) \
+___JUMPINTHOST(___NOTHING,___FIXED_ENTRY_PC,_,___LABEL_HOST_GET(val))
+#else
+#define ___JUMPPRMFIXED(nargs,val)___JUMPPRM(nargs,val)
+#endif
+
 #define ___JUMPEXTPRM(nargs,val){nargs ___JUMPEXT(val)}
 #define ___JUMPEXTNOTSAFE(nargs,val) \
 {nargs ___SELF=val; \
