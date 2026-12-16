@@ -4738,7 +4738,7 @@ foreign = @host2foreign@
       if (err !== null) {
         reject(new Error(err));
       } else {
-        resolve(@scm2host@(result));
+        resolve(result); // already converted by @function2scm@
       }
     };
 
