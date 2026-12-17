@@ -2257,7 +2257,13 @@
                   (^eq? (^structure-ref (^structure-ref arg1 0) 1)
                         (^cast*-scmobj arg2)))))))
 
-;;TODO: ("##structure-instance-of?"       (2)   #f ()    0    boolean extended)
+(univ-define-prim-bool "##structure-instance-of?" #t
+  (make-translated-operand-generator
+   (lambda (ctx return arg1 arg2)
+     (return (^call-prim
+              (^rts-method-use 'structure_instance_of)
+              (^cast*-scmobj arg1)
+              (^cast*-scmobj arg2))))))
 
 (univ-define-prim "##structure-type" #f
   (make-translated-operand-generator
