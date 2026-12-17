@@ -213,6 +213,8 @@
             (targ-emit
              (list "CFUN_OOL" c-name)))))
 
+    (targ-wr-reg (reg-num (target-proc-result targ-target))) ;; writes result register
+
     (targ-emit
       (list "JUMPRET"
             (targ-opnd return-addr-reg)))

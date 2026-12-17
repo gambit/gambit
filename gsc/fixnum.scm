@@ -895,6 +895,7 @@ target-object-type-set!
 target-options
 target-prim-info
 target-prim-info-set!
+target-proc-result
 target-proc-result-set!
 target-select!
 target-switch-testable?-set!
@@ -1980,6 +1981,7 @@ targ-string-space
 targ-symbol-space
 targ-min-tag-bits
 targ-max-tag-bits
+targ-target
 targ-track-scheme-option?
 targ-unique-name
 targ-use-glo

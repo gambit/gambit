@@ -1711,6 +1711,30 @@
 #define ___USE_PROPER_TAIL_CALL_EXCLUSIVELY_TO_EXIT_HOST
 #endif
 
+#ifdef ___JUMP_WITH_EXIT_HOST
+#ifdef ___DONT_JUMP_WITH_EXIT_HOST
+#error "Define either ___JUMP_WITH_EXIT_HOST or ___DONT_JUMP_WITH_EXIT_HOST"
+#endif
+#else
+#ifndef ___DONT_JUMP_WITH_EXIT_HOST
+#define ___DONT_JUMP_WITH_EXIT_HOST
+#endif
+#endif
+
+#ifdef ___PASS_HOT_PS_IN_HOST_PROC_PARAMS
+#ifdef ___DONT_PASS_HOT_PS_IN_HOST_PROC_PARAMS
+#error "Define either ___PASS_HOT_PS_IN_HOST_PROC_PARAMS or ___DONT_PASS_HOT_PS_IN_HOST_PROC_PARAMS"
+#endif
+#else
+#ifndef ___DONT_PASS_HOT_PS_IN_HOST_PROC_PARAMS
+#if defined(___PROPER_TAIL_CALL) && defined(___USE_TAIL_CALL_TO_EXIT_HOST) && !defined(___SINGLE_HOST)
+/* #define ___PASS_HOT_PS_IN_HOST_PROC_PARAMS enable at next release */
+#else
+#define ___DONT_PASS_HOT_PS_IN_HOST_PROC_PARAMS
+#endif
+#endif
+#endif
+
 
 /*---------------------------------------------------------------------------*/
 
@@ -6946,39 +6970,39 @@ if (___EXPECT_FALSE(___pc == ___FIX(0))) { \
   return; \
 }
 
-#define ___BEGIN_SW \
-___REGISTER_HOST_ENTRY \
+#define ___INDIRECT_GOTO_JUMP \
 goto *___LABEL_HOST_LABEL_GET(___pc);
+
+#define ___INDIRECT_GOTO_JUMP_IF_LOCAL \
+if (___EXPECT_TRUE(___LABEL_HOST_GET(___pc) == ___HOST_PROC)) \
+  ___INDIRECT_GOTO_JUMP
+
+#define ___BEGIN_SW \
+___REGISTER_HOST_ENTRY ___INDIRECT_GOTO_JUMP
 
 #define ___DEF_SW(n)
 
 #ifdef ___INLINE_JUMPS
-
-#define ___END_SW \
-___jumpext:;
-
+#define ___END_SW ___jumpext:;
 #define ___JUMP(dest)___JUMPFAST(dest)
-
 #else
-
-#define ___END_SW \
-___jump: \
-if (___EXPECT_TRUE(___LABEL_HOST_GET(___pc) == ___HOST_PROC)) \
-  goto *___LABEL_HOST_LABEL_GET(___pc); \
-___jumpext:;
-
+#ifdef ___JUMP_WITH_EXIT_HOST
+#define ___END_SW ___jump:; ___jumpext:;
+#else
+#define ___END_SW ___jump: ___INDIRECT_GOTO_JUMP_IF_LOCAL ___jumpext:;
+#endif
 #define ___JUMP(dest){___pc=dest;goto ___jump;}
-
 #endif
 
 #define ___JUMPEXT(dest){___pc=dest;goto ___jumpext;}
 
+#ifdef ___JUMP_WITH_EXIT_HOST
 #define ___JUMPFAST(dest) \
-{___pc=dest; \
- if (___EXPECT_FALSE(___LABEL_HOST_GET(___pc) != ___HOST_PROC)) \
-   goto ___jumpext; \
- goto *___LABEL_HOST_LABEL_GET(___pc); \
-}
+{___pc=dest; ___EXIT_HOST();}
+#else
+#define ___JUMPFAST(dest) \
+{___pc=dest; ___INDIRECT_GOTO_JUMP_IF_LOCAL goto ___jumpext;}
+#endif
 
 #else
 
