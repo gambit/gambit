@@ -8931,14 +8931,16 @@ switch (na) \
 
 #endif
 
+/* Fixed calls pass the INTRO record immediately before the procedure.
+   A per-procedure host recognizes its own INTRO and branches directly.
+   A shared host dispatches through the unchecked label stored there. */
+#define ___FIXED_ENTRY_PC(prc) ((prc) - ___LABEL_SIZE * ___WS)
+
 #if defined(___MULTIPLE_HOSTS) && defined(___USE_PROPER_TAIL_CALL_EXCLUSIVELY_TO_EXIT_HOST) && ___HOST_PROC_PARAMS_IN_REGS >= ___HOST_PROC_PARAMS_THRESHOLD_PC
 
-/* The local caller proved the arity. Pass a non-label PC in the host
-   argument only. Zero is already reserved for label table setup. */
-#define ___FIXED_ENTRY_PC ___FIX(1)
-#define ___FIXED_ENTRY(lbl) if (___pc == ___FIXED_ENTRY_PC) goto lbl;
+#define ___FIXED_ENTRY(lbl) if (___pc == ___FIXED_ENTRY_PC(___start)) goto lbl;
 #define ___JUMPINTFIXED(nargs,prc,lbl,host) \
-___JUMPINTHOST(___NOTHING,___FIXED_ENTRY_PC,lbl,host)
+___JUMPINTHOST(___NOTHING,___FIXED_ENTRY_PC(prc),lbl,host)
 
 #else
 
@@ -8947,14 +8949,12 @@ ___JUMPINTHOST(___NOTHING,___FIXED_ENTRY_PC,lbl,host)
 
 #endif
 
-/* For a known fixed-arity primitive or an explicit ##fast-call, the
-   INTRO immediately before the procedure holds its unchecked label.
-   Both host modes can use the normal indirect goto at host entry. */
+/* Known fixed-arity primitives and explicit ##fast-call globals. */
 #if defined(___USE_PROPER_TAIL_CALL_EXCLUSIVELY_TO_EXIT_HOST) && ___HOST_PROC_PARAMS_IN_REGS >= ___HOST_PROC_PARAMS_THRESHOLD_PC && \
     defined(___USE_LABEL_VALUES) && !defined(___SAFE_CALLS) && defined(___INLINE_JUMPS)
 #define ___JUMPPRMFIXED(nargs,val) \
 { ___temp = (val); \
-  ___pc = ___temp - ___LABEL_SIZE * ___WS; \
+  ___pc = ___FIXED_ENTRY_PC(___temp); \
   ___HOST_PROC_UPDATE_PC_ALL \
   ___TAIL_CALL_VOID(___LABEL_HOST_GET(___temp)(___HOST_PROC_PARAMS_ID)); }
 #define ___JUMPGLOFIXED(nargs,i,glo) \
