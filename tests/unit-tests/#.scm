@@ -119,7 +119,7 @@
                    (case (car expr)
                      ((quote quasiquote)
                       #f)
-                     ((lambda set!)
+                     ((lambda set! define define-values)
                       (for-each walk (cddr expr)))
                      ((if and or begin when unless delay delay-force)
                       (for-each walk (cdr expr)))
