@@ -5817,8 +5817,6 @@ EOF
             var exponent = bits - 1022;
             return exponent - 1;
            ")
-          ((go)
-           (^ "~~~TODO2:ilogb~~~"))
           (else
            (compiler-internal-error
             "univ-rtlib-feature ilogb, unknown target"))))))
@@ -5842,11 +5840,34 @@ EOF
               result *= Math.pow(2, Math.floor((exponent + i) / steps));
             return result;
            ")
-          ((go)
-           (^ "~~~TODO2:ldexp~~~"))
           (else
            (compiler-internal-error
             "univ-rtlib-feature ldexp, unknown target"))))))
+
+    ((pow)
+     (rts-method
+      'pow
+      '(public)
+      'f64
+      (list (univ-field 'base 'f64)
+            (univ-field 'exponent 'f64))
+      "\n"
+      '()
+      (lambda (ctx)
+        (case (target-name (ctx-target ctx))
+          ((js)
+           ;; Math.pow returns NaN where the pow function of C returns 1:
+           ;; pow(1, y) for any y, even NaN, and pow(-1, +/-infinity)
+           "
+            if (base === 1 ||
+                (base === -1 && Math.abs(exponent) === Infinity)) {
+              return 1;
+            }
+            return Math.pow(base, exponent);
+           ")
+          (else
+           (compiler-internal-error
+            "univ-rtlib-feature pow, unknown target"))))))
 
     ((expm1)
      (rts-method
