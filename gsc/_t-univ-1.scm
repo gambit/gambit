@@ -260,6 +260,8 @@
     ((java) #f)
     (else   #t)))
 
+(define univ-return-interval 100) ;; max nesting of returns in the host stack
+
 (define univ-tag-bits 2)
 (define univ-word-bits 32)
 
@@ -2673,6 +2675,15 @@
             (let ((node (comment-get (gvm-instr-comment gvm-instr) 'node)))
               (and node (not (intrs-enabled? (node-env node))) 'unwind)))
 
+          (define (deep-return? gvm-instr)
+            ;; A return address that comes from the stack is the return of
+            ;; a procedure that has called another one.  The front end
+            ;; doesn't add a poll between the two returns, so when a deep
+            ;; recursion returns, the host language stack would overflow.
+            (and (not (jump-nb-args gvm-instr))
+                 (stk? (jump-opnd gvm-instr))
+                 'return))
+
           (define (scan-gvm-instr ctx gvm-instr)
 
             ;; TODO: combine with scan-gvm-opnd
@@ -2861,6 +2872,7 @@
                      (ret (jump-ret gvm-instr))
                      (fs (frame-size (gvm-instr-frame gvm-instr)))
                      (poll? (or (jump-poll? gvm-instr)
+                                (deep-return? gvm-instr)
                                 (unwind-stack? gvm-instr))))
 
                  (or (and (obj? opnd)
@@ -3440,6 +3452,9 @@
 (define (gvm-state-pollcount ctx)
   (^rts-field-use 'pollcount))
 
+(define (gvm-state-returncount ctx)
+  (^rts-field-use 'returncount))
+
 (define (gvm-state-nargs ctx)
   (^rts-field-use 'nargs))
 
@@ -3471,6 +3486,10 @@
 (define (gvm-state-pollcount-use ctx dir)
   (use-resource ctx dir 'pollcount)
   (gvm-state-pollcount ctx))
+
+(define (gvm-state-returncount-use ctx dir)
+  (use-resource ctx dir 'returncount)
+  (gvm-state-returncount ctx))
 
 (define (gvm-state-nargs-use ctx dir)
   (use-resource ctx dir 'nargs)
@@ -4396,6 +4415,7 @@
         ((nargs)     'n)
         ((peps)      'e)
         ((pollcount) 'q)
+        ((returncount) 'Q)
         ((inttemp1)  'o)
         ((inttemp2)  'h)
         (else        name))

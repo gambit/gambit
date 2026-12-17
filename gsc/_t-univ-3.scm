@@ -934,7 +934,8 @@
                      (if (used? 'peps)      (add! (gvm-state-peps ctx)))
                      (if (used? 'glo)       (add! (gvm-state-glo ctx)))
                      (if (used? 'nargs)     (add! (gvm-state-nargs ctx)))
-                     (if (used? 'pollcount) (add! (gvm-state-pollcount ctx))))
+                     (if (used? 'pollcount) (add! (gvm-state-pollcount ctx)))
+                     (if (used? 'returncount) (add! (gvm-state-returncount ctx))))
 
                    globals))))
        (cont ctx
@@ -1490,12 +1491,34 @@
 
 (define (univ-emit-return-poll ctx expr poll? call?)
 
+  (define direct?
+    (or call? (univ-always-return-jump? ctx)))
+
   (define (ret)
-    (if (or call? (univ-always-return-jump? ctx))
+    (if direct?
         (^return-jump expr)
         (^return expr)))
 
-  (univ-emit-poll-or-continue ctx expr poll? ret))
+  (if (eq? poll? 'return)
+
+      ;; poll? is the symbol return when there is no poll but the calls of
+      ;; return points must not nest without limit.  Once in a while the
+      ;; return point is returned to the trampoline, which unwinds the stack
+      ;; of the host.  This has its own counter so that the polls of the
+      ;; program are not delayed.
+
+      (if direct?
+          (^ (^inc-by (gvm-state-returncount-use ctx 'rdwr)
+                      -1
+                      (lambda (inc)
+                        (^if (^= inc (^int 0))
+                             (^ (^assign (gvm-state-returncount-use ctx 'wr)
+                                         (^int univ-return-interval))
+                                (^return expr))
+                             (ret)))))
+          (ret))
+
+      (univ-emit-poll-or-continue ctx expr poll? ret)))
 
 (define (univ-emit-poll-or-continue ctx expr poll? cont)
   (if poll?
