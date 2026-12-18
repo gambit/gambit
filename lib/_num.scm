@@ -13257,7 +13257,7 @@ end-of-code
 
 (define-prim (##flonum->exact x)
   (let ((abs-x (##flabs x)))
-    (cond ((##not (and (##fl< abs-x 9007199254740992.) ;; 2^53
+    (cond ((##not (and (##fl< abs-x (macro-flonum-+m-max-plus-1-inexact)) ;; 2^53
                        (##fl= x (##flfloor x))))
            (let ((y (##flonum->exact-exponential-format x)))
              (##exact-int.*-expt2
@@ -13265,7 +13265,7 @@ end-of-code
                   (##negate (##vector-ref y 0))
                   (##vector-ref y 0))
               (##vector-ref y 1))))
-          ((##fl< abs-x 536870912.) ;; 2^29, a fixnum on all targets
+          ((##fl<= abs-x (##fixnum->flonum (##greatest-fixnum))) ;; |x| < 2^53 here
            (##flonum->fixnum x))
           (else
            (##flonum->exact-int x)))))
