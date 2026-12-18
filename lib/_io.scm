@@ -14044,6 +14044,8 @@
   (define-six-token |token.`|    -12)
   (define-six-token |token.#|    -13)
   (define-six-token |token.;-auto| -14)
+  (define-six-token |token.=>|   -15)
+  (define-six-token |token.?.|   -16)
 
   (define-six-op op.async  0  rl #f             six.asyncx       )
   (define-six-op op.!      2  rl six.x!y        six.!x           )
@@ -14053,6 +14055,8 @@
   (define-six-op op.~      2  rl #f             six.~x           )
   (define-six-op op.await  2  rl #f             six.awaitx       )
   (define-six-op op.typeof 2  rl #f             six.typeofx      )
+  (define-six-op op.void   2  rl #f             six.voidx        )
+  (define-six-op op.delete 2  rl #f             six.deletex      )
   (define-six-op op.%      3  lr six.x%y                         )
   (define-six-op op.*      3  lr six.x*y        six.*x           )
   (define-six-op op.@      3  lr six.x@y                         )
@@ -14079,6 +14083,7 @@
   (define-six-op |op.\||   10 lr |six.x\|y|                      )
   (define-six-op op.&&     11 lr six.x&&y                        )
   (define-six-op |op.\|\|| 12 lr |six.x\|\|y|                    )
+  (define-six-op op.??     12 lr six.x??y                        )
   (define-six-op op.not    13 rl #f             six.notx         )
   (define-six-op op.and    14 lr six.xandy                       )
   (define-six-op op.or     15 lr six.xory                        )
@@ -14116,6 +14121,8 @@
           ((eq? ident 'await)  op.await)
           ((eq? ident 'yield)  op.yield)
           ((eq? ident 'typeof) op.typeof)
+          ((eq? ident 'void)   op.void)
+          ((eq? ident 'delete) op.delete)
           (else                #f)))
 
   (define (identifier-binary-op? ident)
@@ -14217,8 +14224,17 @@
                        s)))))))
       (string->symbol-object str)))
 
+  ;; A token that was read with the one before it, as in "a?.5:b", which
+  ;; is "a ? .5 : b": the number after "?" is read to tell it from "?.".
+  (define pending-token #f)
+
   (define (parse-token re autosemi?)
-    (parse-token-starting-with re autosemi? (macro-peek-next-char-or-eof re)))
+    (let ((tok pending-token))
+      (if tok
+          (begin
+            (set! pending-token #f)
+            tok)
+          (parse-token-starting-with re autosemi? (macro-peek-next-char-or-eof re)))))
 
   (define (parse-token-starting-with re autosemi? c)
     (cond ((not (char? c))
@@ -14428,6 +14444,8 @@
                                                  (token-skip-char op.===))
                                                 (else
                                                  (token op.==))))))
+                                     ((char=? x #\>)
+                                      (token-skip-char |token.=>|))
                                      (else
                                       (token op.=))))
                               ((char=? c #\{)
@@ -14467,11 +14485,29 @@
                                       (macro-read-next-char-or-eof re) ;; skip x
                                       (token (parse-number re c x)))
                                      ((char=? x #\.)
-                                      (token-skip-char |token...|))
+                                      (macro-read-next-char-or-eof re);;skip #\.
+                                      (if (eqv? (macro-peek-next-char-or-eof re)
+                                                #\.)
+                                          (token-skip-char |token...|) ;; spread
+                                          (token |token...|)))
                                      (else
                                       (token |token..|))))
                               ((char=? c #\?)
-                               (token op.?))
+                               (cond ((char=? x #\?)
+                                      (token-skip-char op.??))
+                                     ((char=? x #\.)
+                                      (macro-read-next-char-or-eof re);;skip #\.
+                                      (let ((d (macro-peek-next-char-or-eof re)))
+                                        (if (and (char? d) (decimal-digit? d))
+                                            (begin
+                                              ;; "?" then a number, not "?."
+                                              (macro-read-next-char-or-eof re)
+                                              (set! pending-token
+                                                    (parse-number re #\. d))
+                                              (token op.?))
+                                            (token |token.?.|))))
+                                     (else
+                                      (token op.?))))
                               ((char=? c #\\)
                                (token |token.\\|))
                               ((or (char=? c #\") (char=? c #\'))
@@ -14630,11 +14666,15 @@
         (eq? tok op.++)
         (eq? tok op.--)
         (eq? tok op.~)
+        (eq? tok op./) ;; a regular expression
+        (eq? tok op./=)
+        (eq? tok |token...|) ;; a spread
         (primary-starter? re tok)))
 
   (define (primary-starter? re tok)
     (or (eq? tok |token.(|)
         (eq? tok |token.[|)
+        (eq? tok |token.{|) ;; an object
         (eq? tok |token.\\|)
         (eq? tok |token.`|)
         (eq? tok |token.#|)
@@ -14809,6 +14849,23 @@
                                      (cont re
                                            last-tok
                                            last-expr1))))
+                              ((eq? last-tok |token.?.|)
+                               (read-optional-chain
+                                re
+                                autosemi?
+                                start-pos
+                                last-expr1
+                                (lambda (re maybe-tok expr)
+                                  (loop re
+                                        (get-token re autosemi? maybe-tok)
+                                        expr))))
+                              ((eq? last-tok |token.=>|)
+                               (read-arrow-function
+                                re
+                                autosemi?
+                                start-pos
+                                last-expr1
+                                cont))
                               (else
                                (cont re
                                      last-tok
@@ -14981,14 +15038,21 @@
                        (expect re autosemi? maybe-tok |token.)|)
                        x))
 
-               (if (eq? tok |token.{|)
+               (cond
+                 ((eq? tok |token.)|)
+                  ;; the parameters of an arrow function without any
+                  (cont re
+                        #f
+                        (##wrap-op0 re
+                                    start-pos
+                                    'six.params)))
+                 ((eq? tok |token.{|)
                    (let ((start-pos (macro-readenv-filepos re)))
-                     (read-compound-statement
+                     (read-object-or-compound-statement
                       re
-                      #f
                       start-pos
-                      'six.compound
-                      check-closing))
+                      check-closing)))
+                 (else
                    (read-expression
                     re
                     (let ((autosemi? #f)) ;; allow whitespace
@@ -14996,7 +15060,7 @@
                     tok
                     max-precedence
                     #f
-                    check-closing))))
+                    check-closing)))))
 
             ((eq? tok |token.[|)
              (read-list
@@ -15008,15 +15072,49 @@
               cont))
 
             ((eq? tok |token.`|)
-             (read-backquote
-              re
-              start-pos
-              cont))
+             (if (eqv? ##six-escape-to-scheme #\`)
+                 (read-backquote
+                  re
+                  start-pos
+                  cont)
+                 (read-template
+                  re
+                  start-pos
+                  cont)))
 
             ((eq? tok |token.#|);;;;;;;;;;;;;;;;;;;;;
              (read-sharp
               re
               start-pos
+              cont))
+
+            ((eq? tok |token.{|)
+             (read-object
+              re
+              #f
+              start-pos
+              cont))
+
+            ((eq? tok |token...|)
+             (read-expression
+              re
+              autosemi?
+              #f
+              max-precedence
+              'no-comma
+              (lambda (re maybe-tok expr)
+                (cont re
+                      maybe-tok
+                      (##wrap-op1 re
+                                  start-pos
+                                  'six.spread
+                                  expr)))))
+
+            ((or (eq? tok op./) (eq? tok op./=))
+             (read-regular-expression
+              re
+              start-pos
+              (eq? tok op./=)
               cont))
 
             (else
@@ -15025,6 +15123,285 @@
               tok
               #f
               cont)))))
+
+  ;; JavaScript: after "?.", the rest of the optional chaining of expr:
+  ;; a?.b, a?.[i] and f?.(x).
+  (define (read-optional-chain re autosemi? start-pos expr cont)
+    (let ((next (macro-peek-next-char-or-eof re)))
+      (cond ((eqv? next #\()
+             (macro-read-next-char-or-eof re) ;; skip "("
+             (read-arguments-tail
+              re
+              autosemi?
+              #f
+              (lambda (re maybe-tok args)
+                (cont re
+                      maybe-tok
+                      (##wrap-op re
+                                 start-pos
+                                 'six.optcall
+                                 (cons expr args))))))
+            ((eqv? next #\[)
+             (macro-read-next-char-or-eof re) ;; skip "["
+             (read-expression
+              re
+              #f ;; semicolons required
+              #f
+              max-precedence
+              #f
+              (lambda (re maybe-tok index)
+                (cont re
+                      (expect-no-autosemi re maybe-tok |token.]|)
+                      (##wrap-op2 re
+                                  start-pos
+                                  'six.optindex
+                                  expr
+                                  index)))))
+            (else
+             (read-identifier-or-backslash
+              re
+              #f
+              #t
+              (lambda (re maybe-tok identifier)
+                (cont re
+                      maybe-tok
+                      (##wrap-op2 re
+                                  start-pos
+                                  'six.optdot
+                                  expr
+                                  identifier))))))))
+
+  ;; JavaScript: after "=>", the body of the arrow function of params, a
+  ;; compound statement or an expression; params is an identifier, a
+  ;; "," expression of them, (six.params) for "()", or (six.asyncx params).
+  (define (read-arrow-function re autosemi? start-pos params cont)
+    (let* ((x (##source-strip params))
+           (async? (and (pair? x)
+                        (eq? (##source-strip (car x)) 'six.asyncx)))
+           (params (if async? (cadr x) params))
+           (kind (if async? 'six.async-arrow-function 'six.arrow-function)))
+
+      (define (done re maybe-tok body)
+        (cont re
+              maybe-tok
+              (##wrap-op2 re
+                          start-pos
+                          kind
+                          params
+                          body)))
+
+      (let ((tok (get-token-no-autosemi re #f))
+            (body-pos (macro-readenv-filepos re)))
+        (if (eq? tok |token.{|)
+            (read-compound-statement
+             re
+             #f
+             body-pos
+             'six.compound
+             done)
+            (read-expression
+             re
+             autosemi?
+             tok
+             (- max-precedence 2) ;; not "," or ":-"
+             #f
+             done)))))
+
+  (define (statement-keyword? tok)
+    (memq tok '(if while do for switch break continue return goto case
+                import from function new)))
+
+  ;; After "(" and "{": an object, as in JavaScript, when the first entry
+  ;; looks like one ("}", "...", "[", a string, a number, or an identifier
+  ;; followed by ":", "," or "}"), else a compound statement.
+  (define (read-object-or-compound-statement re start-pos cont)
+    (let ((tok (get-token-no-autosemi re #f)))
+      (cond ((or (eq? tok |token.}|)
+                 (eq? tok |token...|)
+                 (eq? tok |token.[|)
+                 (string? tok)
+                 (complex? tok))
+             (read-object re tok start-pos cont))
+            ((and (symbol? tok)
+                  (not (statement-keyword? tok))
+                  (not (identifier-op? tok))
+                  (not (six-type? re tok)))
+             (let* ((key-pos (macro-readenv-filepos re))
+                    (key (wrap-identifier re key-pos tok))
+                    (tok2 (get-token-no-autosemi re #f)))
+               (if (or (eq? tok2 |op.:|)
+                       (eq? tok2 |op.,|)
+                       (eq? tok2 |token.}|))
+                   (read-object-property re start-pos key-pos key #t tok2 '() cont)
+                   (read-compound-statement
+                    re
+                    (cons key tok2) ;; special combined token
+                    start-pos
+                    'six.compound
+                    cont))))
+            (else
+             (read-compound-statement
+              re
+              tok
+              start-pos
+              'six.compound
+              cont)))))
+
+  ;; JavaScript: after "{", an object: (six.object entry ...), where an
+  ;; entry is (six.property key value), (six.computed-property key value)
+  ;; or (six.spread expr).
+  (define (read-object re maybe-tok start-pos cont)
+    (read-object-entries re maybe-tok start-pos '() cont))
+
+  (define (read-object-entries re maybe-tok start-pos rev-entries cont)
+    (let ((tok (get-token-no-autosemi re maybe-tok))
+          (entry-pos (macro-readenv-filepos re)))
+      (cond ((eq? tok |token.}|)
+             (cont re
+                   #f
+                   (##wrap-op re
+                              start-pos
+                              'six.object
+                              (reverse rev-entries))))
+            ((eq? tok |token...|)
+             (read-expression
+              re
+              #f
+              #f
+              max-precedence
+              'no-comma
+              (lambda (re maybe-tok expr)
+                (read-object-next
+                 re
+                 maybe-tok
+                 start-pos
+                 (cons (##wrap-op1 re entry-pos 'six.spread expr) rev-entries)
+                 cont))))
+            ((eq? tok |token.[|)
+             (read-expression
+              re
+              #f
+              #f
+              max-precedence
+              #f
+              (lambda (re maybe-tok key)
+                (expect-no-autosemi
+                 re
+                 (expect-no-autosemi re maybe-tok |token.]|)
+                 |op.:|)
+                (read-expression
+                 re
+                 #f
+                 #f
+                 max-precedence
+                 'no-comma
+                 (lambda (re maybe-tok value)
+                   (read-object-next
+                    re
+                    maybe-tok
+                    start-pos
+                    (cons (##wrap-op2 re entry-pos 'six.computed-property key value)
+                          rev-entries)
+                    cont))))))
+            ((symbol? tok)
+             (read-object-property
+              re start-pos entry-pos (wrap-identifier re entry-pos tok) #t #f
+              rev-entries cont))
+            ((or (string? tok) (complex? tok))
+             (read-object-property
+              re start-pos entry-pos
+              (##wrap-op1 re entry-pos 'six.literal (macro-readenv-wrap re tok))
+              #f #f rev-entries cont))
+            (else
+             (invalid-infix-syntax re)
+             (cont re
+                   tok
+                   (##wrap-op0 re
+                               start-pos
+                               'error))))))
+
+  ;; After the key of a property: ": value", or nothing for {a} as {a: a}.
+  (define (read-object-property re start-pos entry-pos key shorthand? maybe-tok rev-entries cont)
+    (let ((tok (get-token-no-autosemi re maybe-tok)))
+      (cond ((eq? tok |op.:|)
+             (read-expression
+              re
+              #f
+              #f
+              max-precedence
+              'no-comma
+              (lambda (re maybe-tok value)
+                (read-object-next
+                 re
+                 maybe-tok
+                 start-pos
+                 (cons (##wrap-op2 re entry-pos 'six.property key value)
+                       rev-entries)
+                 cont))))
+            ((and shorthand?
+                  (or (eq? tok |op.,|) (eq? tok |token.}|)))
+             (read-object-next
+              re
+              tok
+              start-pos
+              (cons (##wrap-op2 re entry-pos 'six.property key key)
+                    rev-entries)
+              cont))
+            (else
+             (invalid-infix-syntax re)
+             (read-object-next re tok start-pos rev-entries cont)))))
+
+  ;; After an entry: "," and more, or "}".
+  (define (read-object-next re maybe-tok start-pos rev-entries cont)
+    (let ((tok (get-token-no-autosemi re maybe-tok)))
+      (if (eq? tok |op.,|)
+          (read-object-entries re #f start-pos rev-entries cont)
+          (cont re
+                (expect-no-autosemi re tok |token.}|)
+                (##wrap-op re
+                           start-pos
+                           'six.object
+                           (reverse rev-entries))))))
+
+  ;; JavaScript: after "/" (and "=" when it is the first character), a
+  ;; regular expression: (six.regex source flags).
+  (define (read-regular-expression re start-pos starts-with-equal? cont)
+    (let loop ((rev-chars (if starts-with-equal? (list #\=) '()))
+               (class? #f))
+      (let ((c (macro-read-next-char-or-eof re)))
+        (cond ((or (not (char? c)) (char=? c #\newline))
+               (invalid-infix-syntax re)
+               (cont re
+                     #f
+                     (##wrap-op0 re
+                                 start-pos
+                                 'error)))
+              ((char=? c #\\)
+               (let ((c2 (macro-read-next-char-or-eof re)))
+                 (loop (if (char? c2)
+                           (cons c2 (cons c rev-chars))
+                           (cons c rev-chars))
+                       class?)))
+              ((and (char=? c #\/) (not class?))
+               (let flags ((rev-flags '()))
+                 (let ((f (macro-peek-next-char-or-eof re)))
+                   (if (and (char? f) (alphabetic? f))
+                       (begin
+                         (macro-read-next-char-or-eof re) ;; skip f
+                         (flags (cons f rev-flags)))
+                       (cont re
+                             #f
+                             (##wrap-op2
+                              re
+                              start-pos
+                              'six.regex
+                              (macro-readenv-wrap re (##list->string (##reverse rev-chars)))
+                              (macro-readenv-wrap re (##list->string (##reverse rev-flags)))))))))
+              (else
+               (loop (cons c rev-chars)
+                     (cond ((char=? c #\[) #t)
+                           ((char=? c #\]) #f)
+                           (else class?))))))))
 
   (define (read-paren-expression re get-token-after-close-paren? maybe-tok cont)
     (let* ((autosemi? #f) ;; require semicolons from "(" to after ")"
@@ -15156,6 +15533,52 @@
     (cont re
           #f
           (##read-datum-or-label re)))
+
+  ;; JavaScript: a template literal up to the closing "`":
+  ;; (six.template text expr text ... text). In the text, ${expr} is an
+  ;; expression of SIX (so ${\datum} is one of Scheme), and the escapes
+  ;; such as \` and \${ stay as they are for JavaScript.
+  (define (read-template re start-pos cont)
+
+    (define (text rev-chars)
+      (macro-readenv-wrap re (##list->string (##reverse rev-chars))))
+
+    (define (done rev-parts)
+      (cont re
+            #f
+            (##wrap-op re
+                       start-pos
+                       'six.template
+                       (##reverse rev-parts))))
+
+    (let loop ((rev-chars '()) (rev-parts '()))
+      (let ((c (macro-read-next-char-or-eof re)))
+        (cond ((not (char? c))
+               (invalid-infix-syntax re)
+               (done (cons (text rev-chars) rev-parts)))
+              ((char=? c #\`)
+               (done (cons (text rev-chars) rev-parts)))
+              ((char=? c #\\)
+               (let ((c2 (macro-read-next-char-or-eof re)))
+                 (if (char? c2)
+                     (loop (cons c2 (cons c rev-chars)) rev-parts)
+                     (loop (cons c rev-chars) rev-parts))))
+              ((and (char=? c #\$)
+                    (eqv? (macro-peek-next-char-or-eof re) #\{))
+               (macro-read-next-char-or-eof re) ;; skip #\{
+               (read-expression
+                re
+                #f ;; semicolons required
+                #f
+                max-precedence
+                #f
+                (lambda (re maybe-tok expr)
+                  ;; the "}" is the last token: the text continues after it
+                  (expect-no-autosemi re maybe-tok |token.}|)
+                  (loop '()
+                        (cons expr (cons (text rev-chars) rev-parts))))))
+              (else
+               (loop (cons c rev-chars) rev-parts))))))
 
   (define (read-backquote re start-pos cont)
     (cont re
@@ -15752,6 +16175,11 @@
             tok
             (lambda (re maybe-tok expr)
               expr))))))
+
+(define ##six-escape-to-scheme #\\)
+
+(define-prim (##six-escape-to-scheme-set! x)
+  (set! ##six-escape-to-scheme x))
 
 (define (##six-type? x)
   (assq x ##six-types))
