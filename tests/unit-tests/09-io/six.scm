@@ -264,3 +264,51 @@
 
 (chk "\\function x(y) { return y; }" (six.define-procedure (six.identifier x) (six.procedure #f (((six.identifier y) #f)) (six.procedure-body (six.return (six.identifier y))))))
 (chk "\\function x(y) { return y; }Z" (six.define-procedure (six.identifier x) (six.procedure #f (((six.identifier y) #f)) (six.procedure-body (six.return (six.identifier y))))) Z)
+
+;; JavaScript: objects, arrow functions, ??, optional chaining, spread,
+;; regular expressions, void and delete
+
+(chk "\\({})"            (six.object))
+(chk "\\({a: 1, b})"     (six.object (six.property (six.identifier a) (six.literal 1)) (six.property (six.identifier b) (six.identifier b))))
+(chk "\\({a: 1,})"       (six.object (six.property (six.identifier a) (six.literal 1))))
+(chk "\\({\"k\": 1})"    (six.object (six.property (six.literal "k") (six.literal 1))))
+(chk "\\({[a]: 1})"      (six.object (six.computed-property (six.identifier a) (six.literal 1))))
+(chk "\\({...a, b: 2})"  (six.object (six.spread (six.identifier a)) (six.property (six.identifier b) (six.literal 2))))
+(chk "\\({a: {b: 1}})"   (six.object (six.property (six.identifier a) (six.object (six.property (six.identifier b) (six.literal 1))))))
+(chk "\\f({a: 1})"       (six.call (six.identifier f) (six.object (six.property (six.identifier a) (six.literal 1)))))
+(chk "\\({ a ; })"       (six.compound (six.identifier a)))
+(chk "\\({ a = 1 ; })"   (six.compound (six.x=y (six.identifier a) (six.literal 1))))
+
+(chk "\\(x => x)"        (six.arrow-function (six.identifier x) (six.identifier x)))
+(chk "\\((a, b) => a)"   (six.arrow-function (|six.x,y| (six.identifier a) (six.identifier b)) (six.identifier a)))
+(chk "\\(() => 1)"       (six.arrow-function (six.params) (six.literal 1)))
+(chk "\\(x => x + 1)"    (six.arrow-function (six.identifier x) (six.x+y (six.identifier x) (six.literal 1))))
+(chk "\\(x => { return x; })" (six.arrow-function (six.identifier x) (six.compound (six.return (six.identifier x)))))
+(chk "\\(async x => x)"  (six.async-arrow-function (six.identifier x) (six.identifier x)))
+(chk "\\f(x => x, 1)"    (six.call (six.identifier f) (six.arrow-function (six.identifier x) (six.identifier x)) (six.literal 1)))
+
+(chk "\\(a ?? b)"        (six.x??y (six.identifier a) (six.identifier b)))
+(chk "\\(a?.b)"          (six.optdot (six.identifier a) (six.identifier b)))
+(chk "\\(a?.[b])"        (six.optindex (six.identifier a) (six.identifier b)))
+(chk "\\(a?.(b))"        (six.optcall (six.identifier a) (six.identifier b)))
+(chk "\\(a?.b.c)"        (six.dot (six.optdot (six.identifier a) (six.identifier b)) (six.identifier c)))
+(chk "\\(a ? b : c)"     (six.x?y:z (six.identifier a) (six.identifier b) (six.identifier c)))
+(chk "\\(a?.5:b)"        (six.x?y:z (six.identifier a) (six.literal .5) (six.identifier b)))
+
+(chk "\\f(...a)"         (six.call (six.identifier f) (six.spread (six.identifier a))))
+(chk "\\[...a]"          (six.list (six.spread (six.identifier a)) (six.null)))
+
+(chk "\\(/a+[/]b\\//gi)" (six.regex "a+[/]b\\/" "gi"))
+(chk "\\(a / b)"         (six.x/y (six.identifier a) (six.identifier b)))
+(chk "\\(void a)"        (six.voidx (six.identifier a)))
+(chk "\\(delete a.b)"    (six.deletex (six.dot (six.identifier a) (six.identifier b))))
+
+;; JavaScript template literals, from \` to \`: ${expr} is SIX, `datum Scheme
+
+(chk "\\(\\`a b\\`)"            (six.template "a b"))
+(chk "\\(\\`a ${b} c\\`)"       (six.template "a " (six.identifier b) " c"))
+(chk "\\(\\`a ${`b} c\\`)"      (six.template "a " (quasiquote b) " c"))
+(chk "\\(\\`a `b c\\`)"         (six.template "a " (quasiquote b) " c"))
+(chk "\\(\\`a `(f x)\\`)"       (six.template "a " (quasiquote (f x)) ""))
+(chk "\\(\\`\\u0060 \\${\\`)"   (six.template "\\u0060 \\${"))
+(chk "\\(\\`${a + 1}\\`.length)" (six.dot (six.template "" (six.x+y (six.identifier a) (six.literal 1)) "") (six.identifier length)))
