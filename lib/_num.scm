@@ -13256,12 +13256,19 @@ end-of-code
       z)))
 
 (define-prim (##flonum->exact x)
-  (let ((y (##flonum->exact-exponential-format x)))
-    (##exact-int.*-expt2
-     (if (##fxnegative? (##vector-ref y 2))
-         (##negate (##vector-ref y 0))
-         (##vector-ref y 0))
-     (##vector-ref y 1))))
+  (let ((abs-x (##flabs x)))
+    (cond ((##not (and (##fl< abs-x 9007199254740992.) ;; 2^53
+                       (##fl= x (##flfloor x))))
+           (let ((y (##flonum->exact-exponential-format x)))
+             (##exact-int.*-expt2
+              (if (##fxnegative? (##vector-ref y 2))
+                  (##negate (##vector-ref y 0))
+                  (##vector-ref y 0))
+              (##vector-ref y 1))))
+          ((##fl< abs-x 536870912.) ;; 2^29, a fixnum on all targets
+           (##flonum->fixnum x))
+          (else
+           (##flonum->exact-int x)))))
 
 (macro-if-ratnum
 
