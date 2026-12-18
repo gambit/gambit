@@ -13256,16 +13256,22 @@ end-of-code
       z)))
 
 (define-prim (##flonum->exact x)
+  ;; Assumes x is finite
   (let ((abs-x (##flabs x)))
-    (cond ((##not (and (##fl< abs-x 9007199254740992.) ;; 2^53
-                       (##fl= x (##flfloor x))))
+    (cond ((##not (##fl= x (##flfloor x)))
+           ;; x is not an integer
            (let ((y (##flonum->exact-exponential-format x)))
              (##exact-int.*-expt2
               (if (##fxnegative? (##vector-ref y 2))
                   (##negate (##vector-ref y 0))
                   (##vector-ref y 0))
               (##vector-ref y 1))))
-          ((##fl< abs-x 536870912.) ;; 2^29, a fixnum on all targets
+          ;; On all architectures with twos-complement arithmetic, any x
+          ;; that satsfies the following inequality satisfies
+          ;; (<= (+ 1 (##least-fixnum)) x (##greatest-fixnum))
+          ;; i.e., it is a fixnum.  The next clause
+          ;; handles (##least-fixnum) perfectly well
+          ((##fl< abs-x (##flabs (##fixnum->flonum (##least-fixnum))))
            (##flonum->fixnum x))
           (else
            (##flonum->exact-int x)))))
