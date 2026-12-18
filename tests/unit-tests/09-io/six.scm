@@ -303,12 +303,20 @@
 (chk "\\(void a)"        (six.voidx (six.identifier a)))
 (chk "\\(delete a.b)"    (six.deletex (six.dot (six.identifier a) (six.identifier b))))
 
-;; JavaScript template literals, from \` to \`: ${expr} is SIX, `datum Scheme
+(chk "\\(f(\\b))"           (six.call (six.identifier f) b))
+(chk "\\(f(\\(car x)))"     (six.call (six.identifier f) (car x)))
 
-(chk "\\(\\`a b\\`)"            (six.template "a b"))
-(chk "\\(\\`a ${b} c\\`)"       (six.template "a " (six.identifier b) " c"))
-(chk "\\(\\`a ${`b} c\\`)"      (six.template "a " (quasiquote b) " c"))
-(chk "\\(\\`a `b c\\`)"         (six.template "a " (quasiquote b) " c"))
-(chk "\\(\\`a `(f x)\\`)"       (six.template "a " (quasiquote (f x)) ""))
-(chk "\\(\\`\\u0060 \\${\\`)"   (six.template "\\u0060 \\${"))
-(chk "\\(\\`${a + 1}\\`.length)" (six.dot (six.template "" (six.x+y (six.identifier a) (six.literal 1)) "") (six.identifier length)))
+;; JavaScript template literals: ${expr} is SIX, so ${\datum} is Scheme
+
+(chk "\\(`a b`)"            (six.template "a b"))
+(chk "\\(`a ${b} c`)"       (six.template "a " (six.identifier b) " c"))
+(chk "\\(`a ${\\b} c`)"     (six.template "a " b " c"))
+(chk "\\(`${\\(f x)}`)"     (six.template "" (f x) ""))
+(chk "\\(`\\` \\${ \\n`)"     (six.template "\\` \\${ \\n"))
+(chk "\\(`${a + 1}`.length)" (six.dot (six.template "" (six.x+y (six.identifier a) (six.literal 1)) "") (six.identifier length)))
+
+;; with ##six-escape-to-scheme set to #\`, ` is quasiquote as before
+
+(##six-escape-to-scheme-set! #\`)
+(chk "\\(f(`b))"            (six.call (six.identifier f) (quasiquote b)))
+(##six-escape-to-scheme-set! #\\)

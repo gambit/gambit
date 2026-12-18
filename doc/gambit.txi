@@ -5953,17 +5953,21 @@ The procedures in this section are not yet documented.
 @deffnx {special form} six.--x @var{x}
 @deffnx {special form} six.-x @var{x}
 @deffnx {special form} six.arrow @var{expr} @var{ident}
+@deffnx undefined six.arrow-function @var{params} @var{body}
+@deffnx undefined six.async-arrow-function @var{params} @var{body}
 @deffnx undefined six.asyncx @var{x}
 @deffnx undefined six.awaitx @var{x}
 @deffnx undefined six.break
 @deffnx {special form} six.call @var{func} @var{arg}@dots{}
 @deffnx undefined six.case
+@deffnx undefined six.computed-property @var{key} @var{value}
 @deffnx undefined six.clause
 @deffnx {special form} six.compound @var{statement}@dots{}
 @deffnx {special form} six.cons @var{x} @var{y}
 @deffnx undefined six.continue
 @deffnx {special form} six.define-procedure @var{ident} @var{proc}
 @deffnx {special form} six.define-variable @var{ident} @var{type} @var{dims} @var{init}
+@deffnx undefined six.deletex @var{x}
 @deffnx {special form} six.do-while @var{stat} @var{expr}
 @deffnx {special form} six.dot @var{expr} @var{ident}
 @deffnx {special form} six.for @var{stat1} @var{expr2} @var{expr3} @var{stat2}
@@ -5980,11 +5984,21 @@ The procedures in this section are not yet documented.
 @deffnx procedure six.make-array @var{init} @var{dim}@dots{}
 @deffnx {special form} six.new @var{ident} @var{arg}@dots{}
 @deffnx {special form} six.null
+@deffnx undefined six.object @var{property}@dots{}
+@deffnx undefined six.optcall @var{func} @var{arg}@dots{}
+@deffnx undefined six.optdot @var{expr} @var{ident}
+@deffnx undefined six.optindex @var{expr1} @var{expr2}
+@deffnx undefined six.params
 @deffnx {special form} six.procedure @var{type} @var{params} @var{stat}
 @deffnx {special form} six.procedure-body @var{stat}@dots{}
+@deffnx undefined six.property @var{key} @var{value}
+@deffnx undefined six.regex @var{source} @var{flags}
 @deffnx undefined six.return
+@deffnx undefined six.spread @var{x}
 @deffnx undefined six.switch
+@deffnx undefined six.template @var{text} @var{expr} @var{text}@dots{}
 @deffnx undefined six.typeofx @var{x}
+@deffnx undefined six.voidx @var{x}
 @deffnx {special form} six.while @var{expr} @var{stat}@dots{}
 @deffnx {special form} six.x!==y @var{x} @var{y}
 @deffnx {special form} six.x!=y @var{x} @var{y}
@@ -6027,6 +6041,7 @@ The procedures in this section are not yet documented.
 @deffnx {special form} six.x>>y @var{x} @var{y}
 @deffnx {special form} six.x>y @var{x} @var{y}
 @deffnx {special form} six.x?y:z @var{x} @var{y} @var{z}
+@deffnx undefined six.x??y @var{x} @var{y}
 @deffnx {special form} six.x^=y @var{x} @var{y}
 @deffnx {special form} six.x^y @var{x} @var{y}
 @deffnx {special form} |six.x\|=y| @var{x} @var{y}
@@ -18347,6 +18362,8 @@ such as a closing parenthesis).  For example @code{(f \2*n (list)
 @item
 @syntaxspc{}@meta{expr12} @code{||} @meta{expr11} @tab @code{(|six.x\|\|y| @var{$1} @var{$3})}
 @item
+@syntaxbar{}@meta{expr12} @code{??} @meta{expr11} @tab @code{(six.x??y @var{$1} @var{$3})}
+@item
 @syntaxbar{}@meta{expr11} @tab @var{$1}
 
 @item
@@ -18473,6 +18490,10 @@ such as a closing parenthesis).  For example @code{(f \2*n (list)
 @item
 @syntaxbar{}@code{typeof} @meta{expr2} @tab @code{(six.typeofx @var{$2})}
 @item
+@syntaxbar{}@code{void} @meta{expr2} @tab @code{(six.voidx @var{$2})}
+@item
+@syntaxbar{}@code{delete} @meta{expr2} @tab @code{(six.deletex @var{$2})}
+@item
 @syntaxbar{}@meta{expr1} @tab @var{$1}
 
 @item
@@ -18489,6 +18510,16 @@ such as a closing parenthesis).  For example @code{(f \2*n (list)
 @syntaxbar{}@meta{expr1} @code{->} @meta{id-or-prefix} @tab @code{(six.arrow @var{$1} @var{$3})}
 @item
 @syntaxbar{}@meta{expr1} @code{.} @meta{id-or-prefix} @tab @code{(six.dot @var{$1} @var{$3})}
+@item
+@syntaxbar{}@meta{expr1} @code{?.} @meta{id-or-prefix} @tab @code{(six.optdot @var{$1} @var{$3})}
+@item
+@syntaxbar{}@meta{expr1} @code{?.} @code{[} @meta{expr} @code{]} @tab @code{(six.optindex @var{$1} @var{$4})}
+@item
+@syntaxbar{}@meta{expr1} @code{?.} @code{(} @meta{arguments} @code{)} @tab @code{(six.optcall @var{$1} . @var{$4})}
+@item
+@syntaxbar{}@meta{expr1} @code{=>} @meta{arrow body} @tab @code{(six.arrow-function @var{$1} @var{$3})}
+@item
+@syntaxbar{}@code{async} @meta{expr1} @code{=>} @meta{arrow body} @tab @code{(six.async-arrow-function @var{$2} @var{$4})}
 @item
 @syntaxbar{}@meta{expr0} @tab @var{$1}
 
@@ -18507,7 +18538,13 @@ such as a closing parenthesis).  For example @code{(f \2*n (list)
 @item
 @syntaxbar{}@code{(} @meta{block stat} @code{)} @tab @var{$2}
 @item
-@syntaxbar{}@meta{datum-starting-with-#-or-backquote}  @tab @var{$1}
+@syntaxbar{}@meta{datum-starting-with-#}  @tab @var{$1}
+@item
+@syntaxbar{}@code{@{} @meta{properties} @code{@}} @tab @code{(six.object . @var{$2})}
+@item
+@syntaxbar{}@code{`} @meta{template} @code{`} @tab @code{(six.template . @var{$2})}
+@item
+@syntaxbar{}@code{/} @meta{regex source} @code{/} @meta{regex flags} @tab @code{(six.regex @var{$2} @var{$4})}
 @item
 @syntaxbar{}@code{[} @meta{elements} @code{]} @tab @var{$2}
 @item
@@ -18565,9 +18602,54 @@ such as a closing parenthesis).  For example @code{(f \2*n (list)
 @item
 @meta{nonempty arguments} @syntaxdef{}
 @item
-@syntaxspc{}@meta{expr} @code{,} @meta{nonempty arguments} @tab @code{(@var{$1} . @var{$3})}
+@syntaxspc{}@meta{argument} @code{,} @meta{nonempty arguments} @tab @code{(@var{$1} . @var{$3})}
 @item
-@syntaxbar{}@meta{expr} @tab @code{(@var{$1})}
+@syntaxbar{}@meta{argument} @tab @code{(@var{$1})}
+
+@item
+@meta{argument} @syntaxdef{}
+@item
+@syntaxspc{}@meta{expr} @tab @var{$1}
+@item
+@syntaxbar{}@code{...} @meta{expr} @tab @code{(six.spread @var{$2})}
+
+@item
+@meta{arrow body} @syntaxdef{}
+@item
+@syntaxspc{}@meta{block stat} @tab @var{$1}
+@item
+@syntaxbar{}@meta{expr20} @tab @var{$1}
+
+@item
+@meta{properties} @syntaxdef{}
+@item
+@syntaxspc{}@meta{property} @code{,} @meta{properties} @tab @code{(@var{$1} . @var{$3})}
+@item
+@syntaxbar{}@meta{property} @tab @code{(@var{$1})}
+@item
+@syntaxbar{}@tab @code{()}
+
+@item
+@meta{property} @syntaxdef{}
+@item
+@syntaxspc{}@meta{identifier} @code{:} @meta{expr20} @tab @code{(six.property (six.identifier @var{$1}) @var{$3})}
+@item
+@syntaxbar{}@meta{string} @code{:} @meta{expr20} @tab @code{(six.property (six.literal @var{$1}) @var{$3})}
+@item
+@syntaxbar{}@meta{number} @code{:} @meta{expr20} @tab @code{(six.property (six.literal @var{$1}) @var{$3})}
+@item
+@syntaxbar{}@code{[} @meta{expr} @code{]} @code{:} @meta{expr20} @tab @code{(six.computed-property @var{$2} @var{$5})}
+@item
+@syntaxbar{}@meta{identifier} @tab @code{(six.property (six.identifier @var{$1}) (six.identifier @var{$1}))}
+@item
+@syntaxbar{}@code{...} @meta{expr} @tab @code{(six.spread @var{$2})}
+
+@item
+@meta{template} @syntaxdef{}
+@item
+@syntaxspc{}@meta{text} @code{$@{} @meta{expr} @code{@}} @meta{template} @tab @code{(@var{$1} @var{$3} . @var{$5})}
+@item
+@syntaxbar{}@meta{text} @tab @code{(@var{$1})}
 
 @item
 @meta{elements} @syntaxdef{}
@@ -18579,9 +18661,9 @@ such as a closing parenthesis).  For example @code{(f \2*n (list)
 @item
 @meta{nonempty elements} @syntaxdef{}
 @item
-@syntaxspc{}@meta{expr} @tab @code{(six.list @var{$1} (six.null))}
+@syntaxspc{}@meta{argument} @tab @code{(six.list @var{$1} (six.null))}
 @item
-@syntaxbar{}@meta{expr} @code{,} @meta{nonempty elements} @tab @code{(six.list @var{$1} @var{$3})}
+@syntaxbar{}@meta{argument} @code{,} @meta{nonempty elements} @tab @code{(six.list @var{$1} @var{$3})}
 @item
 @syntaxbar{}@meta{expr} @code{|} @meta{expr} @tab @code{(six.cons @var{$1} @var{$3})}
 
@@ -18598,6 +18680,29 @@ such as a closing parenthesis).  For example @code{(f \2*n (list)
 @syntaxspc{}@code{scmobj} @tab @code{scmobj}
 
 @end multitable
+
+Inside an infix datum, a backslash followed by a datum in the prefix
+syntax escapes back to Scheme: in @code{\f(\(car x), y)} the first
+argument of @code{f} is the Scheme expression @code{(car x)}, and in
+@code{obj.\data-ref} the name of the property is @code{data-ref}.
+
+The parameters of an arrow function are an identifier, a @code{,}
+expression of identifiers, or @code{()}, which reads as
+@code{(six.params)}.  In an object, a property is an identifier, a
+string, a number or @code{[} @meta{expr} @code{]}, and an identifier
+alone, as in @code{@{a, b@}}, is the property of that name with the
+variable of that name as value.
+
+A template is the JavaScript template literal: the @meta{text} is
+kept as written, escapes included, up to the next @code{$@{} or
+unescaped backquote, and the @code{$@{...@}} parts are infix
+expressions, so @code{`hello $@{\name@}!`} contains the value of the
+Scheme variable @code{name}.  A backquote opens a template when the
+global variable @code{##six-escape-to-scheme} is @code{#\\}, the
+default.  Older code that used the backquote to escape to Scheme, as
+in @code{\f(`x)}, can set it to @code{#\`}: the backquote then reads
+as @code{quasiquote}, as in the prefix syntax, and there are no
+templates.
 
 @subsection SIX semantics
 

@@ -553,10 +553,35 @@
                  (and (< inner-assoc 2) ;; 2 = non associative
                       (= inner-assoc pos)))))))
 
+  ;; A Scheme expression in the infix code: its value is a parameter.
+  (define (scheme-value expr-src)
+    (let* ((params
+            (conversion-ctx-parameters cctx))
+           (param-id
+            (string-append "___"
+                           (number->string (+ 1 (length params))))))
+      (conversion-ctx-parameters-set!
+       cctx
+       (cons (cons param-id expr-src)
+             params))
+      param-id))
+
+  ;; A node of SIX is a list whose head is a symbol six.XXX; any other
+  ;; datum is Scheme, as in \datum.
+  (define (six-node? ast)
+    (and (pair? ast)
+         (let ((head (##source-strip (car ast))))
+           (and (symbol? head)
+                (let ((name (symbol->string head)))
+                  (and (>= (string-length name) 4)
+                       (string=? (substring name 0 4) "six.")))))))
+
   (define (infix ast-src pos outer-op)
     (let ((ast (##source-strip ast-src)))
-      (if (not (pair? ast))
-          (unsupported ast-src)
+      (if (not (or (six-node? ast)
+                   (and (pair? ast)
+                        (eq? (##source-strip (car ast)) 'quasiquote))))
+          (scheme-value ast-src)
           (let* ((head
                   (##source-strip (car ast)))
                  (rest
@@ -609,17 +634,7 @@
          (##deconstruct-call
           ast-src
           2
-          (lambda (expr-src)
-            (let* ((params
-                    (conversion-ctx-parameters cctx))
-                   (param-id
-                    (string-append "___"
-                                   (number->string (+ 1 (length params))))))
-              (conversion-ctx-parameters-set!
-               cctx
-               (cons (cons param-id expr-src)
-                     params))
-              param-id))))
+          scheme-value))
 
         ((six.identifier)
          (##deconstruct-call

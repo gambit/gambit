@@ -15072,10 +15072,15 @@
               cont))
 
             ((eq? tok |token.`|)
-             (read-backquote
-              re
-              start-pos
-              cont))
+             (if (eqv? ##six-escape-to-scheme #\`)
+                 (read-backquote
+                  re
+                  start-pos
+                  cont)
+                 (read-template
+                  re
+                  start-pos
+                  cont)))
 
             ((eq? tok |token.#|);;;;;;;;;;;;;;;;;;;;;
              (read-sharp
@@ -15525,18 +15530,14 @@
                   identifier)))
 
   (define (read-backslash re start-pos cont)
-    (if (eqv? (macro-peek-next-char-or-eof re) #\`)
-        (begin
-          (macro-read-next-char-or-eof re) ;; skip #\`
-          (read-template re start-pos cont))
-        (cont re
-              #f
-              (##read-datum-or-label re))))
+    (cont re
+          #f
+          (##read-datum-or-label re)))
 
-  ;; JavaScript: after "\`", a template literal up to "\`":
+  ;; JavaScript: a template literal up to the closing "`":
   ;; (six.template text expr text ... text). In the text, ${expr} is an
-  ;; expression of SIX, `datum one of Scheme, as in ${`datum}, and the
-  ;; other escapes stay for JavaScript; a "`" in the text is \u0060.
+  ;; expression of SIX (so ${\datum} is one of Scheme), and the escapes
+  ;; such as \` and \${ stay as they are for JavaScript.
   (define (read-template re start-pos cont)
 
     (define (text rev-chars)
@@ -15555,14 +15556,13 @@
         (cond ((not (char? c))
                (invalid-infix-syntax re)
                (done (cons (text rev-chars) rev-parts)))
+              ((char=? c #\`)
+               (done (cons (text rev-chars) rev-parts)))
               ((char=? c #\\)
                (let ((c2 (macro-read-next-char-or-eof re)))
-                 (cond ((eqv? c2 #\`)
-                        (done (cons (text rev-chars) rev-parts)))
-                       ((char? c2)
-                        (loop (cons c2 (cons c rev-chars)) rev-parts))
-                       (else
-                        (loop (cons c rev-chars) rev-parts)))))
+                 (if (char? c2)
+                     (loop (cons c2 (cons c rev-chars)) rev-parts)
+                     (loop (cons c rev-chars) rev-parts))))
               ((and (char=? c #\$)
                     (eqv? (macro-peek-next-char-or-eof re) #\{))
                (macro-read-next-char-or-eof re) ;; skip #\{
@@ -15577,16 +15577,6 @@
                   (expect-no-autosemi re maybe-tok |token.}|)
                   (loop '()
                         (cons expr (cons (text rev-chars) rev-parts))))))
-              ((char=? c #\`)
-               (let ((expr
-                      (##build-read-macro
-                       re
-                       start-pos
-                       start-pos
-                       (macro-readtable-quasiquote-keyword
-                        (macro-readenv-readtable re)))))
-                 (loop '()
-                       (cons expr (cons (text rev-chars) rev-parts)))))
               (else
                (loop (cons c rev-chars) rev-parts))))))
 
@@ -16185,6 +16175,11 @@
             tok
             (lambda (re maybe-tok expr)
               expr))))))
+
+(define ##six-escape-to-scheme #\\)
+
+(define-prim (##six-escape-to-scheme-set! x)
+  (set! ##six-escape-to-scheme x))
 
 (define (##six-type? x)
   (assq x ##six-types))
