@@ -6,6 +6,8 @@
 (test-eqv #t (##flfinite? 0.0))
 (test-eqv #t (##flfinite? 1.5))
 (test-eqv #t (##flfinite? -1.5))
+(test-eqv #t (##flfinite? 1.7976931348623157e308))
+(test-eqv #t (##flfinite? -1.7976931348623157e308))
 
 (test-eqv #f (flfinite? +inf.0))
 (test-eqv #f (flfinite? -inf.0))
@@ -13,6 +15,8 @@
 (test-eqv #t (flfinite? 0.0))
 (test-eqv #t (flfinite? 1.5))
 (test-eqv #t (flfinite? -1.5))
+(test-eqv #t (flfinite? 1.7976931348623157e308))
+(test-eqv #t (flfinite? -1.7976931348623157e308))
 
 (test-error-tail wrong-number-of-arguments-exception? (flfinite?))
 (test-error-tail wrong-number-of-arguments-exception? (flfinite? 1.0 2.0))

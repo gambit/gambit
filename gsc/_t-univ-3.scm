@@ -3089,8 +3089,8 @@ tanh
 
     (else
      ;;TODO: move constants elsewhere
-     (^&& (^>= expr (^float -1.7976931348623151e308))
-          (^<= expr (^float 1.7976931348623151e308))))))
+     (^&& (^>= expr (^float -1.7976931348623157e308))
+          (^<= expr (^float 1.7976931348623157e308))))))
 
 (define (univ-emit-float-infinite? ctx expr)
   (case (target-name (ctx-target ctx))
@@ -3100,8 +3100,8 @@ tanh
 
     (else
      ;;TODO: move constants elsewhere
-     (^or (^< expr (^float -1.7976931348623151e308))
-          (^> expr (^float 1.7976931348623151e308))))))
+     (^or (^< expr (^float -1.7976931348623157e308))
+          (^> expr (^float 1.7976931348623157e308))))))
 
 (define (univ-emit-float-nan? ctx expr)
   (case (target-name (ctx-target ctx))
