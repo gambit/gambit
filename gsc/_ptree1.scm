@@ -2017,8 +2017,47 @@
 
   (define (dependency-graph)
     (let ((var-set (list->varset vars)))
+
+      (define (order-independent? ptree)
+
+        ;; True only if ptree has no side-effects and its value can't be
+        ;; changed by the side-effects of the other inits, so that it can
+        ;; be evaluated before or after any of them.
+
+        (cond ((or (cst? ptree)
+                   (prc? ptree))
+               #t)
+
+              ((ref? ptree)
+               ;; All the inits have been parsed, so the variables in vars
+               ;; that they assign are known.  Other variables could still
+               ;; be assigned by code that has not been parsed yet.
+               (let ((var (ref-var ptree)))
+                 (and (varset-member? var var-set)
+                      (not (mutable? var)))))
+
+              ((or (tst? ptree)
+                   (conj? ptree)
+                   (disj? ptree))
+               (every? order-independent? (node-children ptree)))
+
+              ((app? ptree)
+               ;; A primitive without side-effects may read mutable data,
+               ;; so only a call to a lambda-expr can be independent.
+               (let ((oper (app-oper ptree))
+                     (args (app-args ptree)))
+                 (and (prc? oper) ; applying a lambda-expr is like a 'let'
+                      (prc-req-and-opt-parms-only? oper)
+                      (= (length (prc-parms oper)) (length args))
+                      (every? order-independent? args)
+                      (order-independent? (prc-body oper)))))
+
+              (else
+               #f)))
+
       (let loop ((vars-vals vars-vals)
-                 (must-precede-vars (varset-empty))
+                 (effects (varset-empty)) ;; inits that may have side-effects
+                 (ordered (varset-empty)) ;; inits not order-independent
                  (dgraph '()))
         (if (pair? vars-vals)
 
@@ -2028,23 +2067,41 @@
                    (deps (varset-intersection
                           var-set
                           (bound-free-variables val))))
-              (if (and *? ;; must preserve evaluation order?
-                       (not (side-effects-impossible? val)))
+              (cond ((or (not *?) ;; no need to preserve evaluation order?
+                         (order-independent? val))
+                     (loop (cdr vars-vals)
+                           effects
+                           ordered
+                           (cons (make-gnode var
+                                             deps)
+                                 dgraph)))
 
-                  (loop (cdr vars-vals)
-                        (varset-adjoin must-precede-vars var)
-                        (cons (make-gnode var
-                                          (varset-union deps
-                                                        must-precede-vars))
-                              dgraph))
+                    ((side-effects-impossible? val)
+                     (loop (cdr vars-vals)
+                           effects
+                           (varset-adjoin ordered var)
+                           (cons (make-gnode var
+                                             (varset-union deps
+                                                           effects))
+                                 dgraph)))
 
-                  (loop (cdr vars-vals)
-                        must-precede-vars
-                        (cons (make-gnode var
-                                          deps)
-                              dgraph))))
+                    (else
+                     (loop (cdr vars-vals)
+                           (varset-adjoin effects var)
+                           (varset-adjoin ordered var)
+                           (cons (make-gnode var
+                                             (varset-union deps
+                                                           ordered))
+                                 dgraph)))))
 
             (reverse dgraph)))))
+
+  (define dgraph (dependency-graph))
+
+  (define vars-gnodes (pair-up vars dgraph))
+
+  (define (depvars-of var)
+    (gnode-depvars (cdr (assq var vars-gnodes))))
 
   (define (bind-in-order order)
     (if (null? order)
@@ -2065,7 +2122,7 @@
             (let* ((var (car rvars))
                    (val (val-of var)))
               (if (or (prc? val)
-                      (not (varset-intersects? (bound-free-variables val)
+                      (not (varset-intersects? (depvars-of var)
                                                vars-set)))
                 (loop1 (cdr rvars)
                        (cons var vars-b)
@@ -2128,7 +2185,7 @@
   (set-prc-names! vars vals)
 
   (let ((order
-         (cycle-tolerant-topological-sort (dependency-graph))))
+         (cycle-tolerant-topological-sort dgraph)))
     (bind-in-order order)))
 
 (define (pt-let-values source env use *?)
