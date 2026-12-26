@@ -3353,7 +3353,11 @@
               (raise-os-exception? #t))
   (let ((rec? (if (##eq? recursive? (macro-absent-obj)) #f recursive?)))
 
-    (define (del-dir-content dir-path)
+    (define (directory-prefix dir-path)
+      ;; the absolute path of the directory, ending with a separator
+      (##path-expand "" (##path-expand dir-path)))
+
+    (define (del-dir-content dir-path prefix)
       (##open-directory-aux
        #f
        (lambda (dir-port)
@@ -3374,7 +3378,11 @@
                          ;; be very bad to recurse on "." and ".." if
                          ;; there was a bug in ##open-directory-aux
                          (loop)
-                         (let ((result (del (##path-expand filename dir-path))))
+                         ;; the names are joined literally because
+                         ;; ##path-expand would turn an entry named "~"
+                         ;; into the home directory (and similarly for
+                         ;; "~user" and "~~"), and delete its content
+                         (let ((result (del (##string-append prefix filename))))
                            (if result
                                (begin
                                  (##close-port dir-port)
@@ -3391,7 +3399,7 @@
             (case (macro-file-info-type info)
               ((directory)
                (or (and rec?
-                        (del-dir-content path))
+                        (del-dir-content path (directory-prefix path)))
                    (let ((result (##delete-directory path #f)))
                      (if (##fixnum? result)
                          result
