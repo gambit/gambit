@@ -63,11 +63,11 @@
 
 (create-directory home)
 (touch keep)
-(setenv "HOME" home)
+(setenv "HOME" (in-top "home"))
 
-(if (not (equal? home (path-expand "~/")))
+(if (not (equal? (path-normalize keep) (path-normalize "~/keep")))
 
-    (##failed-test "HOME has no effect on path-expand" (path-expand "~/"))
+    (##failed-test "HOME has no effect on path-expand" (path-expand "~/keep"))
 
     (begin
 
