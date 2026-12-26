@@ -2596,6 +2596,25 @@
            (^return (^field 'hname (^this)))))
         (^type 'symbol))))))
 
+  (univ-define-rtlib-feature 'structure_instance_of
+   (univ-rtlib-feature-method
+    '(public)
+    'bool
+    (list (univ-field 'obj 'scmobj)
+          (univ-field 'id 'scmobj))
+    "\n"
+    '()
+    (lambda (ctx)
+      (let ((obj (^local-var 'obj))
+            (id (^local-var 'id)))
+        (^ (^if (^structure? obj)
+                (^ (^assign obj (^structure-ref obj 0)) ;; type of the object
+                   (^while (^structure? obj)
+                           (^if (^eq? (^structure-ref obj 1) id)
+                                (^return (^bool #t))
+                                (^assign obj (^structure-ref obj 4)))))) ;; super
+           (^return (^bool #f)))))))
+
   (univ-define-rtlib-feature 'make_interned_symbol
    (univ-rtlib-feature-method
     '(public)
