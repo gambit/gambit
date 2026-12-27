@@ -5215,6 +5215,8 @@
     (def-exp2"bitwise-orc2"  (make-simple-expander case-fxorc2))
     (def-exp2"bitwise-xor"   (make-simple-expander case-fxxor))
 
+    (def-exp2"arithmetic-shift" (make-simple-expander case-fxarithmetic-shift))
+
     (def-exp "fxwraparithmetic-shift"
       (make-simple-expander case-fxwraparithmetic-shift))
     (def-exp "fxarithmetic-shift"
