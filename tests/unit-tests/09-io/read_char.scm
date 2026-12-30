@@ -47,6 +47,14 @@
   (test-equal (string #\a #\b (integer->char #xe9) #\c) (read-line port #f))
   (test-assert (eof-object? (read-char port))))
 
+;; 3-byte encodings that span two chunks in different ways
+
+(let* ((bytes (u8vector-concatenate
+               (map (lambda (i) (u8vector #xE0 #xA0 #x80)) (iota 2000))))
+       (port (open-input-u8vector (list init: bytes char-encoding: 'UTF-8))))
+  (test-equal (make-string 2000 (integer->char #x800)) (read-line port #f))
+  (test-assert (eof-object? (read-char port))))
+
 ;; characters that cross the end of the byte buffer of a file port
 
 (define (check-utf8-file str)
