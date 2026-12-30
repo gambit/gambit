@@ -1735,6 +1735,22 @@
 #endif
 #endif
 
+#if __has_attribute(preserve_none)
+#define ___PRESERVE_NONE_ATTRIBUTE __attribute__((preserve_none))
+#else
+#define ___PRESERVE_NONE_ATTRIBUTE
+#endif
+
+#if !defined(___DONT_OPTIMIZE_HOST_PROC_CALL_CONV) && defined(___USE_PROPER_TAIL_CALL_EXCLUSIVELY_TO_EXIT_HOST)
+#define ___USE_PRESERVE_NONE_ATTRIBUTE
+#endif
+
+#ifdef ___USE_PRESERVE_NONE_ATTRIBUTE
+#define ___HOST_PROC_CALL_CONV_ATTRIBUTES ___PRESERVE_NONE_ATTRIBUTE
+#else
+#define ___HOST_PROC_CALL_CONV_ATTRIBUTES
+#endif
+
 
 /*---------------------------------------------------------------------------*/
 
@@ -6806,7 +6822,11 @@ ___SET_R0(___ps->handler_break)
 #endif
 
 #ifdef ___CPU_aarch64
+#ifdef ___USE_PRESERVE_NONE_ATTRIBUTE
+#define ___HOST_PROC_PARAMS_IN_REGS 12
+#else
 #define ___HOST_PROC_PARAMS_IN_REGS 8
+#endif
 #endif
 
 #endif
@@ -6861,7 +6881,7 @@ ___CB_R20 ___CB_R21 ___CB_R22 ___CB_R23 ___CB_R24 ___CB_HEAP
 #endif
 
 #define ___BEGIN_COD \
-___HIDDEN void ___GNUC_HOST_FUNCTION_ATTRIBUTES ___HOST_PROC ___P((___HOST_PROC_PARAMS_ANSI),(___HOST_PROC_PARAMS_ID) \
+___HIDDEN void ___HOST_PROC_CALL_CONV_ATTRIBUTES ___GNUC_HOST_FUNCTION_ATTRIBUTES ___HOST_PROC ___P((___HOST_PROC_PARAMS_ANSI),(___HOST_PROC_PARAMS_ID) \
 ___HOST_PROC_PARAMS_KR) { \
 ___WORD ___start, ___temp; \
 ___S32 ___s32_temp; /*******************/ \
@@ -12613,7 +12633,7 @@ typedef struct ___aligned_processor_state_struct
 #endif
   } ___aligned_processor_state_struct;
 
-typedef void (*___host) ___P((___HOST_PROC_PARAMS_ANSI),());
+typedef void ___HOST_PROC_CALL_CONV_ATTRIBUTES (*___host) ___P((___HOST_PROC_PARAMS_ANSI),());
 
 typedef struct ___label_struct
   {
@@ -14241,7 +14261,7 @@ typedef struct ___global_state_struct
              ___SCMOBJ thunk),
             ());
 #ifdef ___USE_UNWIND_C_STACK_TO_TRAMPOLINE
-    void (*___unwind_c_stack_to_trampoline)
+    void ___HOST_PROC_CALL_CONV_ATTRIBUTES (*___unwind_c_stack_to_trampoline)
        ___P((___HOST_PROC_PARAMS_ANSI),
             ());
 #endif
@@ -15718,7 +15738,7 @@ ___IMP_FUNC(___SCMOBJ,___run)
    ___P((___SCMOBJ thunk),
         ());
 #ifdef ___USE_UNWIND_C_STACK_TO_TRAMPOLINE
-___IMP_FUNC(void,___unwind_c_stack_to_trampoline)
+___IMP_FUNC(void ___HOST_PROC_CALL_CONV_ATTRIBUTES,___unwind_c_stack_to_trampoline)
    ___P((___HOST_PROC_PARAMS_ANSI),
         ());
 #endif
