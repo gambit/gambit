@@ -34,6 +34,24 @@
 
 #ifdef __GNUC__
 #define ___GNUC_VERSION (__GNUC__*100000+__GNUC_MINOR__*1000+__GNUC_PATCHLEVEL__)
+#else
+#define ___GNUC_VERSION 0
+#endif
+
+#ifdef __clang__
+#define ___clang_version (__clang_major__*100000+__clang_minor__*1000+__clang_patchlevel__)
+#undef ___GNUC_VERSION
+#define ___GNUC_VERSION 0
+#else
+#define ___clang_version 0
+#endif
+
+#ifdef __FTLC__
+#define ___FTLC_VERSION (__FTLC_MAJOR__*100000+__FTLC_MINOR__*1000+__FTLC_PATCHLEVEL__)
+#undef ___GNUC_VERSION
+#define ___GNUC_VERSION 0
+#else
+#define ___FTLC_VERSION 0
 #endif
 
 /*
@@ -1258,7 +1276,7 @@
 #endif
 
 #ifndef ___GNUC_HOST_FUNCTION_ATTRIBUTES
-#if !__clang__ && ___GNUC_VERSION >= 400000
+#if ___GNUC_VERSION >= 400000
 /* downgrade optimization level when optimized-module limit is exceeded */
 #if defined(___LBLCOUNT) && ___OPTIMIZED_MODULE_LIMIT > 0 && ___LBLCOUNT > ___OPTIMIZED_MODULE_LIMIT
 #define ___GNUC_HOST_FUNCTION_ATTRIBUTES @CONF_GNUC_HOST_FUNCTION_ATTRIBUTES_UNOPTIMIZED_MODULE@
@@ -1443,8 +1461,8 @@
 #endif
 #else
 #ifndef ___DONT_INLINE_JUMPS
-/* Choose to inline jumps by default on clang and gcc, but not when file is large */
-#if (__clang__ || ___GNUC_VERSION) && (___INLINE_JUMPS_LIMIT == 0 || (defined(___LBLCOUNT) && ___LBLCOUNT < ___INLINE_JUMPS_LIMIT))
+/* Choose to inline jumps by default on clang, gcc and ftlc, but not when file is large */
+#if (__clang_version || ___GNUC_VERSION || ___FTLC_VERSION) && (___INLINE_JUMPS_LIMIT == 0 || (defined(___LBLCOUNT) && ___LBLCOUNT < ___INLINE_JUMPS_LIMIT))
 #define ___INLINE_JUMPS
 #endif
 #endif
@@ -1457,7 +1475,7 @@
 #else
 #ifndef ___DONT_TRUST_C_TCO
 /* Choose to inline jumps by default on clang and gcc on certain platforms that should support TCO */
-#if (__clang__ || ___GNUC_VERSION >= 1502000) && (defined(___CPU_x86) || defined(___CPU_aarch64))
+#if (__clang_version || ___GNUC_VERSION >= 1502000) && (defined(___CPU_x86) || defined(___CPU_aarch64))
 #define ___TRUST_C_TCO
 #endif
 #endif
@@ -1657,7 +1675,7 @@
 
 #include <setjmp.h>
 
-#if __has_builtin(builtin_setjmp) || (defined(__GNUC__) && ___GNUC_VERSION > 500000)
+#if __has_builtin(builtin_setjmp) || ___GNUC_VERSION > 500000
 #undef ___USE_builtin_setjmp
 #define ___USE_builtin_setjmp
 #endif
@@ -1949,11 +1967,9 @@
 
 /*---------------------------------------------------------------------------*/
 
-#ifdef __GNUC__
 #if ___GNUC_VERSION >= 300000
 #undef ___USE_builtin_expect
 #define ___USE_builtin_expect
-#endif
 #endif
 
 #ifdef __clang__
@@ -1977,8 +1993,7 @@
 
 /*---------------------------------------------------------------------------*/
 
-#ifdef __GNUC__
-#if ___GNUC_VERSION > 500000
+#if ___GNUC_VERSION > 500000 || ___FTLC_VERSION > 5000
 #undef ___USE_builtin_op_overflow
 #define ___USE_builtin_op_overflow
 #undef ___USE_builtin_popcount
@@ -1987,7 +2002,6 @@
 #define ___USE_builtin_ffs
 #undef ___USE_builtin_clrsb
 #define ___USE_builtin_clrsb
-#endif
 #endif
 
 #ifdef __clang__
@@ -2280,6 +2294,31 @@ ___CAST_U64((val)<<(((i)&7)<<3))
 #define ___ROTL64(n,shift) ((shift)==0 ? (n) : ((___CAST(___U64,n)<<(shift)) | (___CAST(___U64,n)>>(64-(shift)))))
 #define ___ROTR64(n,shift) ((shift)==0 ? (n) : ((___CAST(___U64,n)>>(shift)) | (___CAST(___U64,n)<<(64-(shift)))))
 
+#if defined(_MSC_VER) || ___FTLC_VERSION
+
+#if 0
+
+#define ___F32_TO_U32(x)({___U32 ___u32_temp; *___CAST(___F32*,&___u32_temp) = (x); ___u32_temp;})
+#define ___F32_FROM_U32(x)({___U32 ___u32_temp = (x); *___CAST(___F32*,&___u32_temp);})
+#define ___F64_TO_U64(x)({___U64 ___u64_temp; *___CAST(___F64*,&___u64_temp) = (x); ___u64_temp;})
+#define ___F64_FROM_U64(x)({___U64 ___u64_temp = (x); *___CAST(___F64*,&___u64_temp);})
+
+#else
+
+static inline ___U32 ___F32_TO_U32_fn(___F32 x) { return *___CAST(___U32*,&x); }
+static inline ___F32 ___F32_FROM_U32_fn(___U32 x) { return *___CAST(___F32*,&x); }
+static inline ___U64 ___F64_TO_U64_fn(___F64 x) { return *___CAST(___U64*,&x); }
+static inline ___F64 ___F64_FROM_U64_fn(___U64 x) { return *___CAST(___F64*,&x); }
+
+#define ___F32_TO_U32(x)___F32_TO_U32_fn(x)
+#define ___F32_FROM_U32(x)___F32_FROM_U32_fn(x)
+#define ___F64_TO_U64(x)___F64_TO_U64_fn(x)
+#define ___F64_FROM_U64(x)___F64_FROM_U64_fn(x)
+
+#endif
+
+#else
+
 typedef union ___F32_U32_union { ___F32 f32; ___U32 u32; } ___F32_U32;
 typedef union ___U32_F32_union { ___U32 u32; ___F32 f32; } ___U32_F32;
 typedef union ___F64_U64_union { ___F64 f64; ___U64 u64; } ___F64_U64;
@@ -2294,26 +2333,13 @@ typedef union ___U64_F64_union { ___U64 u64; ___F64 f64; } ___U64_F64;
 
 #else
 
-#ifdef _MSC_VER
-
-static inline ___U32 ___F32_TO_U32_fn(___F32 x) { return *___CAST(___U32*,&x); }
-static inline ___F32 ___F32_FROM_U32_fn(___U32 x) { return *___CAST(___F32*,&x); }
-static inline ___U64 ___F64_TO_U64_fn(___F64 x) { return *___CAST(___U64*,&x); }
-static inline ___F64 ___F64_FROM_U64_fn(___U64 x) { return *___CAST(___F64*,&x); }
-
-#define ___F32_TO_U32(x)___F32_TO_U32_fn(x)
-#define ___F32_FROM_U32(x)___F32_FROM_U32_fn(x)
-#define ___F64_TO_U64(x)___F64_TO_U64_fn(x)
-#define ___F64_FROM_U64(x)___F64_FROM_U64_fn(x)
-
-#else
-
 #define ___F32_TO_U32(x)___CAST(___F32_U32,x).u32
 #define ___F32_FROM_U32(x)___CAST(___U32_F32,x).f32
 #define ___F64_TO_U64(x)___CAST(___F64_U64,x).u64
 #define ___F64_FROM_U64(x)___CAST(___U64_F64,x).f64
 
 #endif
+
 #endif
 
 /*---------------------------------------------------------------------------*/
@@ -2648,7 +2674,7 @@ ___STORE_U32(base,i,val))
 #endif
 #endif
 
-#if defined(___FLONUM_SELF_TAGGING_TAGS) && !(__clang__ || ___GNUC_VERSION)
+#if defined(___FLONUM_SELF_TAGGING_TAGS) && !(__clang_version || ___GNUC_VERSION || ___FTLC_VERSION)
 /* can't use float self-tagging because ({...}) syntax is not supported */
 #undef ___FLONUM_SELF_TAGGING_TAGS
 #define ___FLONUM_SELF_TAGGING_TAGS 0

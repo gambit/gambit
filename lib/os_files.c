@@ -1,6 +1,6 @@
 /* File: "os_files.c" */
 
-/* Copyright (c) 1994-2023 by Marc Feeley, All Rights Reserved. */
+/* Copyright (c) 1994-2026 by Marc Feeley, All Rights Reserved. */
 
 /*
  * This module implements the operating system specific routines
@@ -868,15 +868,15 @@ ___BOOL replace;)
       {
         if ((newpath2 = at_long_path (&newdir, newpath)) != NULL)
           {
-#ifdef USE_renameatx_np
+#if defined(USE_renameatx_np)
             unsigned int flags = 0;
             if (!replace) flags |= RENAME_EXCL;
             result = renameatx_np (olddir, oldpath2, newdir, newpath2, flags);
 #else
-#ifdef USE_renameat2
+#if defined(USE_renameat2) && defined(RENAME_NOREPLACE)
             unsigned int flags = 0;
             if (!replace) flags |= RENAME_NOREPLACE;
-#ifdef USE_renameat2_syscall
+#if defined(USE_renameat2_syscall)
             /*
              * glibc does not have a wrapper for renameat2 so use a syscall
              * to call it... see: https://stackoverflow.com/questions/41655386/no-renameat2-system-call-function-on-ubuntu-16-04
