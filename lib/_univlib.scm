@@ -3914,6 +3914,9 @@ def @os_device_stream_width@(dev_condvar_scm):
     cbuf_avail--;
   }
 
+  // the bytes of an incomplete UTF-8 encoding stay in the byte buffer, and
+  // the port's rbuf-fill procedure keeps them when it adds the next bytes
+
   blo = bhi - bbuf_avail;
 
   port_scm.@slots@[@PORT_CHAR_RHI@] = @host2scm@(cend - cbuf_avail);
