@@ -2608,11 +2608,15 @@
       (let ((obj (^local-var 'obj))
             (id (^local-var 'id)))
         (^ (^if (^structure? obj)
-                (^ (^assign obj (^structure-ref obj 0)) ;; type of the object
+                (^ (^assign obj (^structure-ref obj univ-structure-type-slot))
                    (^while (^structure? obj)
-                           (^if (^eq? (^structure-ref obj 1) id)
+                           (^if (^eq? (^structure-ref obj univ-structure-id-slot)
+                                      id)
                                 (^return (^bool #t))
-                                (^assign obj (^structure-ref obj 4)))))) ;; super
+                                (^assign obj
+                                         (^structure-ref
+                                          obj
+                                          univ-structure-super-slot))))))
            (^return (^bool #f)))))))
 
   (univ-define-rtlib-feature 'make_interned_symbol
