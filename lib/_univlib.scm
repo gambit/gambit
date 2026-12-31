@@ -3898,11 +3898,11 @@ def @os_device_stream_width@(dev_condvar_scm):
         }
         bbuf_avail -= 3;
       } else if ((c & 0xf8) === 0xf0) {
-        if (bbuf_avail < 3) break;
+        if (bbuf_avail < 4) break;
         if ((bbuf[i+1] & 0xc0) !== 0x80 || (bbuf[i+2] & 0xc0) !== 0x80 || (bbuf[i+3] & 0xc0) !== 0x80) {
           c = 0xfffd; // on encoding error use Unicode Replacement Character
         } else {
-          c = ((c & 0x07) << 12) + ((bbuf[i+1] & 0x3f) << 6) + ((bbuf[i+2] & 0x3f) << 6) + (bbuf[i+3] & 0x3f);
+          c = ((c & 0x07) << 18) + ((bbuf[i+1] & 0x3f) << 12) + ((bbuf[i+2] & 0x3f) << 6) + (bbuf[i+3] & 0x3f);
         }
         bbuf_avail -= 4;
       } else {
@@ -3914,20 +3914,13 @@ def @os_device_stream_width@(dev_condvar_scm):
     cbuf_avail--;
   }
 
-  blo = bhi - bbuf_avail;
+  // the bytes of an incomplete UTF-8 encoding stay in the byte buffer, and
+  // the port's rbuf-fill procedure keeps them when it adds the next bytes
 
-  if (bbuf_avail < 4 && blo > 0) {
-    // move buffer to make room for bytes that complete a UTF-8 encoding
-    for (let j=0; j<bbuf_avail; j++) {
-      bbuf[j] = bbuf[blo+j];
-    }
-    blo = 0;
-    bhi = bbuf_avail;
-  }
+  blo = bhi - bbuf_avail;
 
   port_scm.@slots@[@PORT_CHAR_RHI@] = @host2scm@(cend - cbuf_avail);
   port_scm.@slots@[@PORT_BYTE_RLO@] = @host2scm@(blo);
-  port_scm.@slots@[@PORT_BYTE_RHI@] = @host2scm@(bhi);
   port_scm.@slots@[@PORT_ROPTIONS@] = @host2scm@(options);
 
   return @host2scm@(0); // no error
