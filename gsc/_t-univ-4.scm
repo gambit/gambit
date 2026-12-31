@@ -710,27 +710,23 @@
      (^if (^< (^fixnum-unbox arg2) (^int 0))
 
           (return
-           (^if-expr 'scmobj
-                     (^> (^- (^fixnum-unbox arg2))
-                         (^int (- univ-word-bits univ-tag-bits)))
-                     (^obj #f)
-                     (^fixnum-box (^>> (^fixnum-unbox arg1)
-                                       (^- (^fixnum-unbox arg2))))))
+           (^fixnum-box (^>> (^fixnum-unbox arg1)
+                             (^min (^- (^fixnum-unbox arg2))
+                                   (^int (- univ-word-bits univ-tag-bits))))))
 
-          (^if (^> (^fixnum-unbox arg2)
-                   (^int (- univ-word-bits univ-tag-bits)))
-
-               (return (^obj #f))
-
-               (^ (^assign (^rts-field-use 'inttemp1)
-                           (univ-wrap ctx (^<< (^fixnum-unbox arg1)
-                                               (^fixnum-unbox arg2))))
-                  (return
-                   (^if-expr 'scmobj
-                             (^= (^fixnum-unbox arg1)
-                                 (^>> (^rts-field-use 'inttemp1) (^fixnum-unbox arg2)))
-                             (^fixnum-box (^rts-field-use 'inttemp1))
-                             (^obj #f)))))))))
+          (^ (^assign (^rts-field-use 'inttemp2)
+                      (^min (^fixnum-unbox arg2)
+                            (^int (- univ-word-bits univ-tag-bits))))
+             (^assign (^rts-field-use 'inttemp1)
+                      (univ-wrap ctx (^<< (^fixnum-unbox arg1)
+                                          (^rts-field-use 'inttemp2))))
+             (return
+              (^if-expr 'scmobj
+                        (^= (^fixnum-unbox arg1)
+                            (^>> (^rts-field-use 'inttemp1)
+                                 (^rts-field-use 'inttemp2)))
+                        (^fixnum-box (^rts-field-use 'inttemp1))
+                        (^obj #f))))))))
 
 (univ-define-prim "##fxwraparithmetic-shift-left" #f
   (make-translated-operand-generator

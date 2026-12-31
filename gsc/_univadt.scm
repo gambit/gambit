@@ -50,6 +50,9 @@
 (define-macro (^>>> expr1 expr2)
   `(univ-emit->>> ctx ,expr1 ,expr2))
 
+(define-macro (^min expr1 expr2)
+  `(univ-emit-min ctx ,expr1 ,expr2))
+
 (define-macro (^bitnot expr)
   `(univ-emit-bitnot ctx ,expr))
 
