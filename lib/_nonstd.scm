@@ -3674,8 +3674,23 @@
                                            `(vector-set! ,vect ,index ,val))
                                          (lambda (val)
                                            `(vector-set! ,second ,third ,val)))))
-                                ((and (or (##eq? first 'six.arrow)
-                                          (##eq? first 'six.dot))
+                                ((and (##eq? first 'six.dot)
+                                      (##infix-id third))
+                                 =>
+                                 (lambda (id)
+                                   (let ((table (##gensym)))
+                                     (cont (lambda (body)
+                                             `(let ((,table ,second))
+                                                ,body))
+                                           (lambda ()
+                                             `(table-ref ,table ',id))
+                                           (lambda ()
+                                             `(table-ref ,second ',id))
+                                           (lambda (val)
+                                             `(table-set! ,table ',id ,val))
+                                           (lambda (val)
+                                             `(table-set! ,second ',id ,val))))))
+                                ((and (##eq? first 'six.arrow)
                                       (##infix-id third))
                                  =>
                                  (lambda (id)
@@ -3906,44 +3921,74 @@
 (define-runtime-macro (six.voidx x)
   `(begin ,x (void)))
 
-(define-runtime-macro (six.arrow-function params body)
+(define-prim (##infix-arrow-function form-name params body async?)
 
   (define (err)
-    (##ill-formed-special-form 'six.arrow-function (##list params body)))
+    (##ill-formed-special-form form-name (##list params body)))
 
   (define (identifier x)
     (or (##infix-id x) (err)))
 
-  ;; a is the first operand of a chain of ",", whose others are in tail
-  (define (formals x tail)
-    (cond ((and (##pair? x)
-                (##eq? (##car x) '|six.x,y|)
-                (##pair? (##cdr x))
-                (##pair? (##cddr x))
-                (##null? (##cdddr x)))
-           (formals (##cadr x)
-                    (if (##null? tail) ;; only the last one can be a rest
-                        (formals-last (##caddr x))
-                        (##cons (identifier (##caddr x)) tail))))
-          ((##null? tail)
-           (formals-last x))
+  ;; an identifier, or (identifier default) for "x = default"
+  (define (formal x)
+    (if (and (##pair? x)
+             (##eq? (##car x) 'six.x=y)
+             (##pair? (##cdr x))
+             (##pair? (##cddr x))
+             (##null? (##cdddr x)))
+        (##list (identifier (##cadr x)) (##caddr x))
+        (identifier x)))
+
+  ;; the operands of a chain of ",", the last one perhaps a spread
+  (define (operands x tail)
+    (if (and (##pair? x)
+             (##eq? (##car x) '|six.x,y|)
+             (##pair? (##cdr x))
+             (##pair? (##cddr x))
+             (##null? (##cdddr x)))
+        (operands (##cadr x) (##cons (##caddr x) tail))
+        (##cons x tail)))
+
+  ;; once a parameter has a default, the following ones are optional too
+  (define (formals lst optional?)
+    (cond ((##null? lst)
+           '())
+          ((##infix-spread? (##car lst))
+           (if (##null? (##cdr lst))
+               (let ((rest (identifier (##cadr (##car lst)))))
+                 (if optional? (##list '#!rest rest) rest))
+               (err)))
           (else
-           (##cons (identifier x) tail))))
+           (let ((f (formal (##car lst))))
+             (cond ((##pair? f)
+                    (if optional?
+                        (##cons f (formals (##cdr lst) #t))
+                        (##cons '#!optional
+                                (##cons f (formals (##cdr lst) #t)))))
+                   (optional?
+                    (err))
+                   (else
+                    (##cons f (formals (##cdr lst) #f))))))))
 
-  (define (formals-last x)
-    (if (##infix-spread? x)
-        (identifier (##cadr x))
-        (##list (identifier x))))
+  (let ((body
+         (if (and (##pair? body)
+                  (##eq? (##car body) 'six.compound))
+             `(six.procedure-body ,@(##cdr body))
+             body)))
+    `(lambda ,(if (and (##pair? params)
+                       (##eq? (##car params) 'six.params)
+                       (##null? (##cdr params)))
+                  '()
+                  (formals (operands params '()) #f))
+       ,(if async?
+            `(thread (lambda () ,body))
+            body))))
 
-  `(lambda ,(if (and (##pair? params)
-                     (##eq? (##car params) 'six.params)
-                     (##null? (##cdr params)))
-                '()
-                (formals params '()))
-     ,(if (and (##pair? body)
-               (##eq? (##car body) 'six.compound))
-          `(six.procedure-body ,@(##cdr body))
-          body)))
+(define-runtime-macro (six.arrow-function params body)
+  (##infix-arrow-function 'six.arrow-function params body #f))
+
+(define-runtime-macro (six.async-arrow-function params body)
+  (##infix-arrow-function 'six.async-arrow-function params body #t))
 
 ;; The text of a template literal with its escapes replaced as in
 ;; JavaScript, or #f if one of them is invalid.
@@ -4225,10 +4270,121 @@
   `(lambda ,(##map (lambda (x) (##infix-id (##car x))) params)
      ,stat))
 
+;; An object is a table whose keys are symbols, or the values of computed
+;; keys.  Later properties replace earlier ones, also those of a spread.
+(define-runtime-macro (six.object . properties)
+
+  (define (err)
+    (##ill-formed-special-form 'six.object properties))
+
+  (define (key x)
+    (cond ((##infix-id x)
+           =>
+           (lambda (id) `',id))
+          ((and (##pair? x)
+                (##eq? (##car x) 'six.literal)
+                (##pair? (##cdr x))
+                (##null? (##cddr x))
+                (or (##string? (##cadr x)) (##number? (##cadr x))))
+           (let ((v (##cadr x)))
+             `',(##string->symbol
+                 (if (##string? v) v (##number->string v)))))
+          (else
+           (err))))
+
+  (let ((table (##gensym)))
+    `(let ((,table (make-table)))
+       ,@(##map (lambda (p)
+                  (if (and (##pair? p)
+                           (##pair? (##cdr p))
+                           (or (##null? (##cddr p))
+                               (and (##pair? (##cddr p))
+                                    (##null? (##cdddr p)))))
+                      (let ((kind (##car p)))
+                        (cond ((and (##eq? kind 'six.property)
+                                    (##pair? (##cddr p)))
+                               `(table-set! ,table
+                                            ,(key (##cadr p))
+                                            ,(##caddr p)))
+                              ((and (##eq? kind 'six.computed-property)
+                                    (##pair? (##cddr p)))
+                               `(table-set! ,table ,(##cadr p) ,(##caddr p)))
+                              ((and (##eq? kind 'six.spread)
+                                    (##null? (##cddr p)))
+                               ;; not table-merge!, which the JS
+                               ;; runtime lacks
+                               `(table-for-each
+                                 (lambda (k v) (table-set! ,table k v))
+                                 ,(##cadr p)))
+                              (else
+                               (err))))
+                      (err)))
+                properties)
+       ,table)))
+
+;; Only #f is nullish, as elsewhere in Gambit.
+(define-runtime-macro (six.x??y x y)
+  `(or ,x ,y))
+
+(define-runtime-macro (six.optdot expr identifier)
+  (let ((id (##infix-id identifier))
+        (table (##gensym)))
+    (if id
+        `(let ((,table ,expr))
+           (and ,table (table-ref ,table ',id)))
+        (##ill-formed-special-form 'six.optdot (##list expr identifier)))))
+
+(define-runtime-macro (six.optindex expr1 expr2)
+  (let ((vect (##gensym)))
+    `(let ((,vect ,expr1))
+       (and ,vect (vector-ref ,vect ,expr2)))))
+
+(define-runtime-macro (six.optcall func . args)
+  (let ((f (##gensym)))
+    `(let ((,f ,func))
+       (and ,f ,(##infix-call-expand f args)))))
+
+;; A regular expression is a call of irregex, which the program has to
+;; import, as in (import _irregex).  The flags g and u change nothing.
+(define-runtime-macro (six.regex source flags)
+
+  (define (err)
+    (##ill-formed-special-form 'six.regex (##list source flags)))
+
+  (if (and (##string? source) (##string? flags))
+      `(irregex
+        ,source
+        ,@(let loop ((i 0) (options '()))
+            (if (##fx< i (##string-length flags))
+                (let ((c (##string-ref flags i)))
+                  (loop (##fx+ i 1)
+                        (case c
+                          ((#\i) (##cons ''i options))
+                          ((#\m) (##cons ''m options))
+                          ((#\s) (##cons ''s options))
+                          ((#\g #\u) options)
+                          (else (err)))))
+                (##reverse options))))
+      (err)))
+
+(define-runtime-macro (six.deletex x)
+  (cond ((and (##pair? x)
+              (##eq? (##car x) 'six.dot)
+              (##pair? (##cdr x))
+              (##pair? (##cddr x))
+              (##null? (##cdddr x))
+              (##infix-id (##caddr x)))
+         =>
+         (lambda (id)
+           `(table-set! ,(##cadr x) ',id)))
+        (else
+         (##ill-formed-special-form 'six.deletex (##list x)))))
+
+;; An async function runs in a thread of its own, which await joins.
+(define-runtime-macro (six.awaitx x)
+  `(thread-join! ,x))
+
 ;; There is no predefined semantics for the following infix forms:
-;;
-;; (define-runtime-macro (six.object . properties)
-;;   `(void))
 ;;
 ;; (define-runtime-macro (six.property key value)
 ;;   `(void))
@@ -4240,27 +4396,6 @@
 ;;   `(void))
 ;;
 ;; (define-runtime-macro (six.params) ;; "()" of an arrow function
-;;   `(void))
-;;
-;; (define-runtime-macro (six.async-arrow-function params body)
-;;   `(void))
-;;
-;; (define-runtime-macro (six.x??y x y)
-;;   `(void))
-;;
-;; (define-runtime-macro (six.optdot expr identifier)
-;;   `(void))
-;;
-;; (define-runtime-macro (six.optindex expr1 expr2)
-;;   `(void))
-;;
-;; (define-runtime-macro (six.optcall func . args)
-;;   `(void))
-;;
-;; (define-runtime-macro (six.regex source flags)
-;;   `(void))
-;;
-;; (define-runtime-macro (six.deletex x)
 ;;   `(void))
 ;;
 ;; (define-runtime-macro (six.label identifier stat)
@@ -4309,9 +4444,6 @@
 ;;   `(void))
 ;;
 ;; (define-runtime-macro (six.typeofx x)
-;;   `(void))
-;;
-;; (define-runtime-macro (six.awaitx x)
 ;;   `(void))
 ;;
 ;; (define-runtime-macro (six.asyncx x)

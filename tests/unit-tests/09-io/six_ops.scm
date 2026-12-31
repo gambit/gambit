@@ -102,6 +102,41 @@
 (test-equal "ab" \`a\
 b`)
 
+;; default parameters, async and await
+
+(define opt3 \((x, y = 2, ...r) => [x, y, r]))
+(test-equal '(1 2 ()) (opt3 1))
+(test-equal '(1 3 ()) (opt3 1 3))
+(test-equal '(1 3 (4 5)) (opt3 1 3 4 5))
+(define twiceLater \(async (x) => x * 2))
+(test-eqv 42 \(await twiceLater(21)))
+
+;; objects are tables
+
+(define obj1 \({a: 1, "k": 2, [3]: 4}))
+(test-equal '(1 2 4) (list (table-ref obj1 'a) (table-ref obj1 'k) (table-ref obj1 3)))
+(define obj2 \({...obj1, a: 5}))
+(test-equal '(5 2) (list (table-ref obj2 'a) (table-ref obj2 'k)))
+(test-eqv 1 (table-ref obj1 'a))
+(test-eqv 1 \obj1.a)
+\(obj1.a = 10)
+(test-eqv 10 \obj1.a)
+\(delete obj1.a)
+(test-eqv #f (table-ref obj1 'a #f))
+
+;; only #f is nullish
+
+(define nothing #f)
+(test-eqv 7 \(nothing ?? 7))
+(test-eqv 0 \(0 ?? 7))
+(test-eqv #f \nothing?.a)
+(test-eqv 5 \obj2?.a)
+(test-eqv #f \nothing?.[0])
+(define vec2 (vector 1 2))
+(test-eqv 2 \vec2?.[1])
+(test-eqv #f \nothing?.(1))
+(test-eqv 2 \car?.([2]))
+
 ;; bad escapes and bad parameters are ill-formed
 
 (define (ill-formed? form)
@@ -115,3 +150,5 @@ b`)
 (test-assert (ill-formed? '(six.template "\\u{110000}")))
 (test-assert (ill-formed? '(six.arrow-function (six.literal 1) 2)))
 (test-assert (ill-formed? '(six.arrow-function (|six.x,y| (six.spread (six.identifier a)) (six.identifier b)) 2)))
+(test-assert (ill-formed? '(six.arrow-function (|six.x,y| (six.x=y (six.identifier a) (six.literal 1)) (six.identifier b)) 2)))
+(test-assert (ill-formed? '(six.regex "a" "x")))

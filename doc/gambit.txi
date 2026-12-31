@@ -5954,9 +5954,9 @@ The procedures in this section are not yet documented.
 @deffnx {special form} six.-x @var{x}
 @deffnx {special form} six.arrow @var{expr} @var{ident}
 @deffnx {special form} six.arrow-function @var{params} @var{body}
-@deffnx undefined six.async-arrow-function @var{params} @var{body}
+@deffnx {special form} six.async-arrow-function @var{params} @var{body}
 @deffnx undefined six.asyncx @var{x}
-@deffnx undefined six.awaitx @var{x}
+@deffnx {special form} six.awaitx @var{x}
 @deffnx undefined six.break
 @deffnx {special form} six.call @var{func} @var{arg}@dots{}
 @deffnx undefined six.case
@@ -5967,7 +5967,7 @@ The procedures in this section are not yet documented.
 @deffnx undefined six.continue
 @deffnx {special form} six.define-procedure @var{ident} @var{proc}
 @deffnx {special form} six.define-variable @var{ident} @var{type} @var{dims} @var{init}
-@deffnx undefined six.deletex @var{x}
+@deffnx {special form} six.deletex @var{x}
 @deffnx {special form} six.do-while @var{stat} @var{expr}
 @deffnx {special form} six.dot @var{expr} @var{ident}
 @deffnx {special form} six.for @var{stat1} @var{expr2} @var{expr3} @var{stat2}
@@ -5984,15 +5984,15 @@ The procedures in this section are not yet documented.
 @deffnx procedure six.make-array @var{init} @var{dim}@dots{}
 @deffnx {special form} six.new @var{ident} @var{arg}@dots{}
 @deffnx {special form} six.null
-@deffnx undefined six.object @var{property}@dots{}
-@deffnx undefined six.optcall @var{func} @var{arg}@dots{}
-@deffnx undefined six.optdot @var{expr} @var{ident}
-@deffnx undefined six.optindex @var{expr1} @var{expr2}
+@deffnx {special form} six.object @var{property}@dots{}
+@deffnx {special form} six.optcall @var{func} @var{arg}@dots{}
+@deffnx {special form} six.optdot @var{expr} @var{ident}
+@deffnx {special form} six.optindex @var{expr1} @var{expr2}
 @deffnx undefined six.params
 @deffnx {special form} six.procedure @var{type} @var{params} @var{stat}
 @deffnx {special form} six.procedure-body @var{stat}@dots{}
 @deffnx undefined six.property @var{key} @var{value}
-@deffnx undefined six.regex @var{source} @var{flags}
+@deffnx {special form} six.regex @var{source} @var{flags}
 @deffnx undefined six.return
 @deffnx undefined six.spread @var{x}
 @deffnx undefined six.switch
@@ -6041,7 +6041,7 @@ The procedures in this section are not yet documented.
 @deffnx {special form} six.x>>y @var{x} @var{y}
 @deffnx {special form} six.x>y @var{x} @var{y}
 @deffnx {special form} six.x?y:z @var{x} @var{y} @var{z}
-@deffnx undefined six.x??y @var{x} @var{y}
+@deffnx {special form} six.x??y @var{x} @var{y}
 @deffnx {special form} six.x^=y @var{x} @var{y}
 @deffnx {special form} six.x^y @var{x} @var{y}
 @deffnx {special form} |six.x\|=y| @var{x} @var{y}
@@ -18739,7 +18739,27 @@ parameters are identifiers, the last of which can be a spread
 identifier that receives the remaining arguments as a list, as in
 @code{\(a, ...r) => r}.  When its body is a block, a @code{return}
 statement as the last statement of the block gives the value of the
-function.
+function.  A parameter with a default value, as in @code{\(a, b = 2)
+=> a+b}, is an @code{#!optional} parameter, so the parameters after
+it must also have a default value.  The body of an @code{async} arrow
+function runs in a new thread, which the call returns, and
+@code{await @var{x}} is @code{(thread-join! @var{x})}.
+
+An object is a table whose keys are symbols: @code{\(@{a: 1, "b": 2@})}
+is a table that maps @code{a} to 1 and @code{b} to 2.  A computed key,
+as in @code{@{[k]: v@}}, is the value of @var{k}, and a spread, as in
+@code{@{...t, c: 3@}}, copies the entries of the table @var{t}.  Later
+properties replace earlier ones.  Accordingly, @code{a.b} is
+@code{(table-ref a 'b)}, @code{a.b = c} is @code{(table-set! a 'b c)}
+and @code{delete a.b} is @code{(table-set! a 'b)}, while
+@code{a->b} is still @code{(b a)}, for the field accessors of
+structures.  Only @code{#f} is nullish: @code{x ?? y} is
+@code{(or x y)}, and @code{a?.b}, @code{a?.[i]} and @code{f?.(x)}
+return @code{#f} when @var{a} or @var{f} is @code{#f}.  A regular
+expression literal such as @code{/ab+c/i} is
+@code{(irregex "ab+c" 'i)}; the program has to import
+@code{_irregex}, and the flags @code{g} and @code{u} are ignored.
+
 @code{void @var{x}} evaluates @var{x} and returns the void object.  A
 template is a string made of its text, in which the escapes of
 JavaScript are replaced, and of the values of its expressions written
