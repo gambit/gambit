@@ -2551,13 +2551,16 @@
 (define-prim (##path-expand
               path
               #!optional
-              (origin (macro-absent-obj)))
+              (origin (macro-absent-obj))
+              (expand-tilde? (macro-absent-obj)))
   (let ((pe-hook ##path-expand-hook))
     (if (##procedure? pe-hook)
         (let ((result
                (if (##eq? origin (macro-absent-obj))
                    (pe-hook path)
-                   (pe-hook path origin))))
+                   (if (##eq? expand-tilde? (macro-absent-obj))
+                       (pe-hook path origin)
+                       (pe-hook path origin expand-tilde?)))))
           (if (##string? result)
               result
               (##raise-error-exception
@@ -2565,12 +2568,15 @@
                (##list result))))
         (if (##eq? origin (macro-absent-obj))
             (##default-path-expand path)
-            (##default-path-expand path origin)))))
+            (##default-path-expand path origin expand-tilde?)))))
 
 (define-prim (##default-path-expand
               path
               #!optional
-              (origin (macro-absent-obj)))
+              (origin (macro-absent-obj))
+              ;; when #f, a leading "~" of the path is taken literally,
+              ;; as is needed to join the name of a file to a directory
+              (expand-tilde? (macro-absent-obj)))
   (if (##uri-scheme-prefixed? path)
       path
       (let* ((cd
@@ -2698,7 +2704,7 @@
                                          (expand instdir-name
                                                  expanded-dir))))))))))
 
-          (let ((t-end (tilde-end)))
+          (let ((t-end (if expand-tilde? (tilde-end) 0)))
             (if (##fx< 0 t-end)
 
                 (cond ((##fx= 1 t-end)
@@ -3374,7 +3380,12 @@
                          ;; be very bad to recurse on "." and ".." if
                          ;; there was a bug in ##open-directory-aux
                          (loop)
-                         (let ((result (del (##path-expand filename dir-path))))
+                         ;; without tilde expansion, otherwise an entry
+                         ;; named "~" would be the home directory (and
+                         ;; similarly for "~user" and "~~"), and its
+                         ;; content would be deleted
+                         (let ((result
+                                (del (##path-expand filename dir-path #f))))
                            (if result
                                (begin
                                  (##close-port dir-port)
@@ -3391,7 +3402,7 @@
             (case (macro-file-info-type info)
               ((directory)
                (or (and rec?
-                        (del-dir-content path))
+                        (del-dir-content (##path-expand path)))
                    (let ((result (##delete-directory path #f)))
                      (if (##fixnum? result)
                          result
