@@ -1340,7 +1340,10 @@ univ-single-line-comment-prefix
 univ-stack-resizable?
 univ-stk-slot-from-tos
 univ-string-representation
+univ-structure-id-slot
 univ-structure-representation
+univ-structure-super-slot
+univ-structure-type-slot
 univ-symbol-representation
 univ-tag-bits
 univ-thread-cont-slot

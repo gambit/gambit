@@ -2254,20 +2254,28 @@
   (make-translated-operand-generator
    (lambda (ctx return arg1 arg2)
      (return (^&& (^structure? arg1)
-                  (^eq? (^structure-ref (^structure-ref arg1 0) 1)
+                  (^eq? (^structure-ref
+                         (^structure-ref arg1 univ-structure-type-slot)
+                         univ-structure-id-slot)
                         (^cast*-scmobj arg2)))))))
 
-;;TODO: ("##structure-instance-of?"       (2)   #f ()    0    boolean extended)
+(univ-define-prim-bool "##structure-instance-of?" #t
+  (make-translated-operand-generator
+   (lambda (ctx return arg1 arg2)
+     (return (^call-prim
+              (^rts-method-use 'structure_instance_of)
+              (^cast*-scmobj arg1)
+              (^cast*-scmobj arg2))))))
 
 (univ-define-prim "##structure-type" #f
   (make-translated-operand-generator
    (lambda (ctx return arg1)
-     (return (^structure-ref arg1 0)))))
+     (return (^structure-ref arg1 univ-structure-type-slot)))))
 
 (univ-define-prim "##structure-type-set!" #f
   (make-translated-operand-generator
    (lambda (ctx return arg1 arg2)
-     (^ (^structure-set! arg1 0 arg2)
+     (^ (^structure-set! arg1 univ-structure-type-slot arg2)
         (return arg1)))))
 
 (univ-define-prim "##make-structure" #f

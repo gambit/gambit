@@ -239,6 +239,9 @@
 (define univ-denv-input-port 5)
 (define univ-denv-output-port 6)
 (define univ-env-name-val 0)
+(define univ-structure-type-slot 0)
+(define univ-structure-id-slot 1)
+(define univ-structure-super-slot 4)
 
 (define (univ-php-pre53? ctx)
   (assq 'pre53 (ctx-semantics-changing-options ctx)))

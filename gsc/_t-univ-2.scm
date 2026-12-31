@@ -2202,8 +2202,8 @@
                           'slots
                           (^array-index
                            (^field 'slots obj)
-                           (^int 0)))
-                         (^int 1))
+                           (^int univ-structure-type-slot)))
+                         (^int univ-structure-id-slot))
                         (^obj (string->symbol "##type-5-A7AB629D-EAB0-422F-8005-08B2282E04FC"))))
                  (^ "var result = Object();"
                     (^array-index
@@ -2595,6 +2595,29 @@
          (lambda (ctx)
            (^return (^field 'hname (^this)))))
         (^type 'symbol))))))
+
+  (univ-define-rtlib-feature 'structure_instance_of
+   (univ-rtlib-feature-method
+    '(public)
+    'bool
+    (list (univ-field 'obj 'scmobj)
+          (univ-field 'id 'scmobj))
+    "\n"
+    '()
+    (lambda (ctx)
+      (let ((obj (^local-var 'obj))
+            (id (^local-var 'id)))
+        (^ (^if (^structure? obj)
+                (^ (^assign obj (^structure-ref obj univ-structure-type-slot))
+                   (^while (^structure? obj)
+                           (^if (^eq? (^structure-ref obj univ-structure-id-slot)
+                                      id)
+                                (^return (^bool #t))
+                                (^assign obj
+                                         (^structure-ref
+                                          obj
+                                          univ-structure-super-slot))))))
+           (^return (^bool #f)))))))
 
   (univ-define-rtlib-feature 'make_interned_symbol
    (univ-rtlib-feature-method
