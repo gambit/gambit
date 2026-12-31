@@ -2248,7 +2248,7 @@
   (case (target-name (ctx-target ctx))
 
     ((js python)
-     (^ expr "." name))
+     (^ (univ-emit-parens-when-integer ctx expr) "." name))
 
     ((php)
      (^ expr "->" name))

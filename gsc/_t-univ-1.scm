@@ -1344,6 +1344,16 @@
       (^parens expr)
       expr))
 
+;; An integer literal must be parenthesized before a "." is appended,
+;; because the "." would be read as a decimal point: 11.a is invalid but
+;; (11).a is valid.
+
+(define (univ-emit-parens-when-integer ctx expr)
+  (let ((x (if (univ-box? expr) (cadr expr) expr)))
+    (if (and (integer? x) (exact? x))
+        (^parens expr)
+        expr)))
+
 (define (univ-emit-local-var ctx name)
   (case (target-name (ctx-target ctx))
 
@@ -1694,7 +1704,10 @@
 (define (univ-emit-array-length ctx expr)
   (case (target-name (ctx-target ctx))
 
-    ((js ruby java)
+    ((js)
+     (^ (univ-emit-parens-when-integer ctx expr) ".length"))
+
+    ((ruby java)
      (^ expr ".length"))
 
     ((php)
