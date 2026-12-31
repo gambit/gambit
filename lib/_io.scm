@@ -15101,7 +15101,10 @@
               autosemi?
               #f
               max-precedence
-              'no-comma
+              ;; in [...a|b] the "|" starts the tail of the list
+              (if (eq? restriction 'no-comma-and-no-bar)
+                  restriction
+                  'no-comma)
               (lambda (re maybe-tok expr)
                 (cont re
                       maybe-tok

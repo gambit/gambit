@@ -50,7 +50,6 @@
   (define pretend-defined-by-rtlib '(
 six.!
 six.**x
-six.arrow-function
 six.async-arrow-function
 six.asyncx
 six.awaitx
@@ -75,9 +74,7 @@ six.regex
 six.return
 six.spread
 six.switch
-six.template
 six.typeofx
-six.voidx
 six.x:-y
 six.x??y
 six.xinstanceofy

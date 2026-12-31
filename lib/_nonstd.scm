@@ -3852,11 +3852,38 @@
 (define-runtime-macro (|six.x,y| x y)
   `(begin ,x ,y))
 
+(define-prim (##infix-spread? x)
+  (and (##pair? x)
+       (##eq? (##car x) 'six.spread)
+       (##pair? (##cdr x))
+       (##null? (##cddr x))))
+
+(define-prim (##infix-list-expand expr1 expr2)
+  (if (##infix-spread? expr1)
+      `(append ,(##cadr expr1) ,expr2)
+      `(cons ,expr1 ,expr2)))
+
+(define-prim (##infix-call-expand func args)
+
+  (define (spread? lst)
+    (and (##pair? lst)
+         (or (##infix-spread? (##car lst))
+             (spread? (##cdr lst)))))
+
+  (define (arguments lst)
+    (if (##pair? lst)
+        (##infix-list-expand (##car lst) (arguments (##cdr lst)))
+        `'()))
+
+  (if (spread? args)
+      `(apply ,func ,(arguments args))
+      `(,func ,@args)))
+
 (define-runtime-macro (six.cons expr1 expr2)
-  `(cons ,expr1 ,expr2))
+  (##infix-list-expand expr1 expr2))
 
 (define-runtime-macro (six.list expr1 expr2)
-  `(cons ,expr1 ,expr2))
+  (##infix-list-expand expr1 expr2))
 
 (define-runtime-macro (six.null)
   `'())
@@ -3865,15 +3892,181 @@
   (cond ((##infix-id identifier)
          =>
          (lambda (id)
-           `(,(##string->symbol
-               (##string-append "make-"
-                                (##symbol->string id)))
-             ,@args)))
+           (##infix-call-expand
+            (##string->symbol
+             (##string-append "make-"
+                              (##symbol->string id)))
+            args)))
         (else
          (##ill-formed-special-form 'six.new (##cons identifier args)))))
 
 (define-runtime-macro (six.call func . args)
-  `(,func ,@args))
+  (##infix-call-expand func args))
+
+(define-runtime-macro (six.voidx x)
+  `(begin ,x (void)))
+
+(define-runtime-macro (six.arrow-function params body)
+
+  (define (err)
+    (##ill-formed-special-form 'six.arrow-function (##list params body)))
+
+  (define (identifier x)
+    (or (##infix-id x) (err)))
+
+  ;; a is the first operand of a chain of ",", whose others are in tail
+  (define (formals x tail)
+    (cond ((and (##pair? x)
+                (##eq? (##car x) '|six.x,y|)
+                (##pair? (##cdr x))
+                (##pair? (##cddr x))
+                (##null? (##cdddr x)))
+           (formals (##cadr x)
+                    (if (##null? tail) ;; only the last one can be a rest
+                        (formals-last (##caddr x))
+                        (##cons (identifier (##caddr x)) tail))))
+          ((##null? tail)
+           (formals-last x))
+          (else
+           (##cons (identifier x) tail))))
+
+  (define (formals-last x)
+    (if (##infix-spread? x)
+        (identifier (##cadr x))
+        (##list (identifier x))))
+
+  `(lambda ,(if (and (##pair? params)
+                     (##eq? (##car params) 'six.params)
+                     (##null? (##cdr params)))
+                '()
+                (formals params '()))
+     ,(if (and (##pair? body)
+               (##eq? (##car body) 'six.compound))
+          `(six.procedure-body ,@(##cdr body))
+          body)))
+
+;; The text of a template literal with its escapes replaced as in
+;; JavaScript, or #f if one of them is invalid.
+(define-prim (##infix-template-unescape str)
+  (let ((len (##string-length str)))
+
+    (define (char-at i)
+      (and (##fx< i len)
+           (##string-ref str i)))
+
+    (define (hex-digit i)
+      (let ((c (char-at i)))
+        (and c
+             (let ((n (##char->integer c)))
+               (cond ((and (##fx>= n 48) (##fx<= n 57))  (##fx- n 48))
+                     ((and (##fx>= n 65) (##fx<= n 70))  (##fx- n 55))
+                     ((and (##fx>= n 97) (##fx<= n 102)) (##fx- n 87))
+                     (else #f))))))
+
+    ;; the value of count hexadecimal digits at i
+    (define (hex i count)
+      (let loop ((i i) (count count) (n 0))
+        (if (##fx= count 0)
+            n
+            (let ((d (hex-digit i)))
+              (and d
+                   (loop (##fx+ i 1)
+                         (##fx- count 1)
+                         (##fx+ (##fx* n 16) d)))))))
+
+    (define (surrogate? n low)
+      (and n (##fx>= n low) (##fx< n (##fx+ low #x400))))
+
+    (define (scan i rev-chars)
+
+      (define (add c next)
+        (scan next (##cons c rev-chars)))
+
+      ;; n is a code point, or #f when the escape is invalid
+      (define (add-code n next)
+        (and n
+             (##not (and (##fx>= n #xd800) (##fx<= n #xdfff)))
+             (add (##integer->char n) next)))
+
+      (cond ((##not (##fx< i len))
+             (##list->string (##reverse rev-chars)))
+            ((##not (##char=? (##string-ref str i) #\\))
+             (add (##string-ref str i) (##fx+ i 1)))
+            (else
+             (let ((c (char-at (##fx+ i 1)))
+                   (j (##fx+ i 2))) ;; after "\" and c
+               (case c
+                 ((#f) #f)
+                 ((#\n) (add #\newline j))
+                 ((#\t) (add #\tab j))
+                 ((#\r) (add #\return j))
+                 ((#\b) (add (##integer->char 8) j))
+                 ((#\v) (add (##integer->char 11) j))
+                 ((#\f) (add (##integer->char 12) j))
+                 ((#\0 #\1 #\2 #\3 #\4 #\5 #\6 #\7 #\8 #\9)
+                  ;; only "\0" not followed by a digit, no octal
+                  (and (##char=? c #\0)
+                       (##not (let ((d (hex-digit j)))
+                                (and d (##fx< d 10))))
+                       (add (##integer->char 0) j)))
+                 ((#\x)
+                  (add-code (hex j 2) (##fx+ j 2)))
+                 ((#\u)
+                  (if (##eqv? (char-at j) #\{)
+                      (let loop ((k (##fx+ j 1)) (n #f))
+                        (if (##eqv? (char-at k) #\})
+                            (add-code n (##fx+ k 1))
+                            (let ((d (hex-digit k)))
+                              (and d
+                                   (let ((n (##fx+ (##fx* (or n 0) 16) d)))
+                                     (and (##fx<= n #x10ffff)
+                                          (loop (##fx+ k 1) n)))))))
+                      (let ((high (hex j 4))
+                            (low (and (##eqv? (char-at (##fx+ j 4)) #\\)
+                                      (##eqv? (char-at (##fx+ j 5)) #\u)
+                                      (hex (##fx+ j 6) 4))))
+                        (if (and (surrogate? high #xd800)
+                                 (surrogate? low #xdc00))
+                            (add-code (##fx+ #x10000
+                                             (##fx* (##fx- high #xd800) #x400)
+                                             (##fx- low #xdc00))
+                                      (##fx+ j 10))
+                            (add-code high (##fx+ j 4))))))
+                 ((#\return) ;; a line continuation
+                  (scan (if (##eqv? (char-at j) #\newline) (##fx+ j 1) j)
+                        rev-chars))
+                 (else
+                  (if (##memv (##char->integer c) '(10 #x2028 #x2029))
+                      (scan j rev-chars) ;; a line continuation
+                      (add c j))))))))
+
+    (scan 0 '())))
+
+(define-runtime-macro (six.template . parts)
+  (let ((port (##gensym)))
+
+    (define (err)
+      (##ill-formed-special-form 'six.template parts))
+
+    (define (text-part lst)
+      (let ((text (and (##pair? lst)
+                       (##string? (##car lst))
+                       (##infix-template-unescape (##car lst)))))
+        (if text
+            (##cons `(display ,text ,port)
+                    (expr-part (##cdr lst)))
+            (err))))
+
+    (define (expr-part lst)
+      (if (##pair? lst)
+          (##cons `(display ,(##car lst) ,port)
+                  (text-part (##cdr lst)))
+          '()))
+
+    `(call-with-output-string
+      (lambda (,port)
+        ,@(text-part parts)
+        (void)))))
 
 (define-runtime-macro (six.index expr1 expr2)
   (##infix-lvalue-fetch (##list 'six.index expr1 expr2)))
@@ -4033,6 +4226,42 @@
      ,stat))
 
 ;; There is no predefined semantics for the following infix forms:
+;;
+;; (define-runtime-macro (six.object . properties)
+;;   `(void))
+;;
+;; (define-runtime-macro (six.property key value)
+;;   `(void))
+;;
+;; (define-runtime-macro (six.computed-property key value)
+;;   `(void))
+;;
+;; (define-runtime-macro (six.spread x) ;; in objects and out of place
+;;   `(void))
+;;
+;; (define-runtime-macro (six.params) ;; "()" of an arrow function
+;;   `(void))
+;;
+;; (define-runtime-macro (six.async-arrow-function params body)
+;;   `(void))
+;;
+;; (define-runtime-macro (six.x??y x y)
+;;   `(void))
+;;
+;; (define-runtime-macro (six.optdot expr identifier)
+;;   `(void))
+;;
+;; (define-runtime-macro (six.optindex expr1 expr2)
+;;   `(void))
+;;
+;; (define-runtime-macro (six.optcall func . args)
+;;   `(void))
+;;
+;; (define-runtime-macro (six.regex source flags)
+;;   `(void))
+;;
+;; (define-runtime-macro (six.deletex x)
+;;   `(void))
 ;;
 ;; (define-runtime-macro (six.label identifier stat)
 ;;   `(void))

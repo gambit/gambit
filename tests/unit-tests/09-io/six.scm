@@ -297,6 +297,7 @@
 
 (chk "\\f(...a)"         (six.call (six.identifier f) (six.spread (six.identifier a))))
 (chk "\\[...a]"          (six.list (six.spread (six.identifier a)) (six.null)))
+(chk "\\[1,...a|b]"      (six.list (six.literal 1) (six.cons (six.spread (six.identifier a)) (six.identifier b))))
 
 (chk "\\(/a+[/]b\\//gi)" (six.regex "a+[/]b\\/" "gi"))
 (chk "\\(a / b)"         (six.x/y (six.identifier a) (six.identifier b)))
