@@ -59,3 +59,96 @@
 (test-eqv 2 (|six.x,y| 1 2))
 (test-equal '(1 . 2) (six.x:y 1 2))
 
+;; spread in lists, calls, new and before the tail of a list
+
+(define (make-args . args) args)
+
+(test-equal '(1 . 2) (six.cons 1 2))
+(test-equal '(1 2 3 4) \[1,...[2,3],4])
+(test-equal '(1 2 3) \[1,2,...[3]])
+(test-equal '() \[...[]])
+(test-equal '(1 2 . 3) \[1,...[2]|3])
+(test-eqv 5 \max(1,...[5,3],2))
+(test-equal '(1 2 3) \list(...[1,2,3]))
+(test-equal '(1 2 3 4) \new args(1,...[2,3],4))
+(test-equal '(1 2) \new args(1,2))
+
+;; arrow functions
+
+(test-equal '(1 4 9) \map(x => x*x, [1,2,3]))
+(test-eqv 7 \(() => 7)())
+(test-eqv 3 \((a, b) => a+b)(1, 2))
+(test-eqv 6 \((a, b, c) => a+b+c)(1, 2, 3))
+(test-equal '(2 3) \((a, ...r) => r)(1, 2, 3))
+(test-equal '(1 2) \((...r) => r)(1, 2))
+(test-equal '() \((a, b, ...r) => r)(1, 2))
+(test-eqv 4 \(x => { return x+1; })(3))
+(test-eqv 8 \(x => { scmobj y = x*2; return y; })(4))
+(test-eq (void) \(() => {})())
+(test-eqv 5 \(a => b => a+b)(2)(3))
+
+;; void
+
+(test-eq (void) \(void 0))
+(test-eqv 2 (let ((a 1)) \(void a++) a))
+
+;; templates
+
+(test-equal "" \``)
+(test-equal "a b" \`a b`)
+(test-equal "x=1, y=(1 2), z=s c" \`x=${1}, y=${[1,2]}, z=${"s"} ${\#\c}`)
+(test-equal "\n\t\r\b\v\f\x0;" \`\n\t\r\b\v\f\0`)
+(test-equal "` ${ \\ q AAB\x1F600;\x1F600;" \`\` \${ \\ \q \x41\u0041\u{42}\u{1F600}\uD83D\uDE00`)
+(test-equal "ab" \`a\
+b`)
+
+;; default parameters, async and await
+
+(define opt3 \((x, y = 2, ...r) => [x, y, r]))
+(test-equal '(1 2 ()) (opt3 1))
+(test-equal '(1 3 ()) (opt3 1 3))
+(test-equal '(1 3 (4 5)) (opt3 1 3 4 5))
+(define twiceLater \(async (x) => x * 2))
+(test-eqv 42 \(await twiceLater(21)))
+
+;; objects are tables
+
+(define obj1 \({a: 1, "k": 2, [3]: 4}))
+(test-equal '(1 2 4) (list (table-ref obj1 'a) (table-ref obj1 'k) (table-ref obj1 3)))
+(define obj2 \({...obj1, a: 5}))
+(test-equal '(5 2) (list (table-ref obj2 'a) (table-ref obj2 'k)))
+(test-eqv 1 (table-ref obj1 'a))
+(test-eqv 1 \obj1.a)
+\(obj1.a = 10)
+(test-eqv 10 \obj1.a)
+\(delete obj1.a)
+(test-eqv #f (table-ref obj1 'a #f))
+
+;; only #f is nullish
+
+(define nothing #f)
+(test-eqv 7 \(nothing ?? 7))
+(test-eqv 0 \(0 ?? 7))
+(test-eqv #f \nothing?.a)
+(test-eqv 5 \obj2?.a)
+(test-eqv #f \nothing?.[0])
+(define vec2 (vector 1 2))
+(test-eqv 2 \vec2?.[1])
+(test-eqv #f \nothing?.(1))
+(test-eqv 2 \car?.([2]))
+
+;; bad escapes and bad parameters are ill-formed
+
+(define (ill-formed? form)
+  (with-exception-catcher
+   (lambda (exc) #t)
+   (lambda () (eval form) #f)))
+
+(test-assert (ill-formed? '(six.template "\\x4")))
+(test-assert (ill-formed? '(six.template "\\01")))
+(test-assert (ill-formed? '(six.template "\\uD800")))
+(test-assert (ill-formed? '(six.template "\\u{110000}")))
+(test-assert (ill-formed? '(six.arrow-function (six.literal 1) 2)))
+(test-assert (ill-formed? '(six.arrow-function (|six.x,y| (six.spread (six.identifier a)) (six.identifier b)) 2)))
+(test-assert (ill-formed? '(six.arrow-function (|six.x,y| (six.x=y (six.identifier a) (six.literal 1)) (six.identifier b)) 2)))
+(test-assert (ill-formed? '(six.regex "a" "x")))

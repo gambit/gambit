@@ -122,12 +122,19 @@
      (six.literal    0 0)
      (six.list       0 0)
      (six.null       0 0)
+     (six.object     0 0)
+     (six.regex      0 0)
+     (six.template   0 0)
+     (six.spread     0 0)
      (six.asyncx     0 1 1 "async ") ;; note: RL associative
 
      (six.index      1 0)
      (six.call       1 0)
      (six.dot        1 0)
      (six.new        1 0)
+     (six.optdot     1 0)
+     (six.optindex   1 0)
+     (six.optcall    1 0)
 
      (six.x++        3 0 -1 "++")
      (six.x--        3 0 -1 "--")
@@ -140,6 +147,8 @@
      (six.--x        4 1 1 "--")
      (six.awaitx     4 1 1 "await ")
      (six.typeofx    4 1 1 "typeof ")
+     (six.voidx      4 1 1 "void ")
+     (six.deletex    4 1 1 "delete ")
 
      (six.x**y       5 1 2 "**") ;; note: RL associative
 
@@ -176,6 +185,8 @@
 
      (|six.x\|\|y|  15 0 2 "||")
 
+     (six.x??y      16 0)
+
      (six.x?y:z     17 1 3 "?" ":") ;; note: RL associative
 
      (six.x=y       18 1 2 "=") ;; note: RL associative
@@ -193,6 +204,8 @@
      (|six.x\|=y|   18 1 2 "|=")
      (six.x&&=y     18 1 2 "&&=")
      (six.x||=y     18 1 2 "||=")
+     (six.arrow-function 18 1)
+     (six.async-arrow-function 18 1)
 
      (six.yieldx    20 1 1 "yield ") ;; note: RL associative
 
@@ -326,21 +339,7 @@
                 (unsupported cctx src)))))))
 
   (define (statement cctx ast-src)
-    (let ((ast (##source-strip ast-src)))
-      (if (not (pair? ast))
-          (unsupported ast-src)
-          (let* ((head
-                  (##source-strip (car ast)))
-                 (rest
-                  (cdr ast)))
-            (case head
-              ((six.return)
-               (list "return "
-                     (six-expression-to-infix cctx (car rest))
-                     "; "))
-              (else
-               (list (six-expression-to-infix cctx ast)
-                     "; ")))))))
+    (js-statement cctx ast-src))
 
   (define (convert-procedure cctx ast-src params return-type stmts-src)
     (list "function ("
@@ -408,6 +407,29 @@
                                   body ";\n})")))
              `((##host-function-memoized ',(box def)) ;; literal box
                ,@(map cdr params))))))))
+
+;; A statement of JavaScript, of a procedure or an arrow function.
+(define (js-statement cctx ast-src)
+  (let ((ast (##source-strip ast-src)))
+    (if (not (pair? ast))
+        ((conversion-ctx-unsupported cctx) cctx ast-src)
+        (let* ((head
+                (##source-strip (car ast)))
+               (rest
+                (cdr ast)))
+          (case head
+            ((six.return)
+             (list "return "
+                   (six-expression-to-infix cctx (car rest))
+                   "; "))
+            ((six.compound)
+             (list "{ "
+                   (map (lambda (stmt-src) (js-statement cctx stmt-src))
+                        rest)
+                   "} "))
+            (else
+             (list (six-expression-to-infix cctx ast)
+                   "; ")))))))
 
 (define (six->python ast-src)
 
@@ -531,10 +553,35 @@
                  (and (< inner-assoc 2) ;; 2 = non associative
                       (= inner-assoc pos)))))))
 
+  ;; A Scheme expression in the infix code: its value is a parameter.
+  (define (scheme-value expr-src)
+    (let* ((params
+            (conversion-ctx-parameters cctx))
+           (param-id
+            (string-append "___"
+                           (number->string (+ 1 (length params))))))
+      (conversion-ctx-parameters-set!
+       cctx
+       (cons (cons param-id expr-src)
+             params))
+      param-id))
+
+  ;; A node of SIX is a list whose head is a symbol six.XXX; any other
+  ;; datum is Scheme, as in \datum.
+  (define (six-node? ast)
+    (and (pair? ast)
+         (let ((head (##source-strip (car ast))))
+           (and (symbol? head)
+                (let ((name (symbol->string head)))
+                  (and (>= (string-length name) 4)
+                       (string=? (substring name 0 4) "six.")))))))
+
   (define (infix ast-src pos outer-op)
     (let ((ast (##source-strip ast-src)))
-      (if (not (pair? ast))
-          (unsupported ast-src)
+      (if (not (or (six-node? ast)
+                   (and (pair? ast)
+                        (eq? (##source-strip (car ast)) 'quasiquote))))
+          (scheme-value ast-src)
           (let* ((head
                   (##source-strip (car ast)))
                  (rest
@@ -587,17 +634,7 @@
          (##deconstruct-call
           ast-src
           2
-          (lambda (expr-src)
-            (let* ((params
-                    (conversion-ctx-parameters cctx))
-                   (param-id
-                    (string-append "___"
-                                   (number->string (+ 1 (length params))))))
-              (conversion-ctx-parameters-set!
-               cctx
-               (cons (cons param-id expr-src)
-                     params))
-              param-id))))
+          scheme-value))
 
         ((six.identifier)
          (##deconstruct-call
@@ -692,6 +729,109 @@
                      "."
                      (symbol->string (##source-strip ident-src))))))))
 
+        ((six.optdot)
+         (##deconstruct-call
+          ast-src
+          3
+          (lambda (obj-src attr-src)
+            (##deconstruct-call
+             attr-src
+             2
+             (lambda (ident-src)
+               (list (infix obj-src 0 inner-op)
+                     "?."
+                     (symbol->string (##source-strip ident-src))))))))
+
+        ((six.optindex)
+         (##deconstruct-call
+          ast-src
+          3
+          (lambda (obj-src index-src)
+            (list (infix obj-src 0 inner-op)
+                  "?.["
+                  (cvt index-src)
+                  "]"))))
+
+        ((six.optcall)
+         (##deconstruct-call
+          ast-src
+          -2
+          (lambda (fn-src . args-src)
+            (list (infix fn-src 0 inner-op)
+                  "?.("
+                  (comma-separated (map cvt args-src))
+                  ")"))))
+
+        ((six.x??y)
+         ;; JavaScript requires parentheses around || and && in ??
+         (##deconstruct-call
+          ast-src
+          3
+          (lambda (x-src y-src)
+            (list (infix x-src 0 '(13 0))
+                  "??"
+                  (infix y-src 1 '(13 0))))))
+
+        ((six.spread)
+         (##deconstruct-call
+          ast-src
+          2
+          (lambda (expr-src)
+            (list "..." (cvt expr-src)))))
+
+        ((six.regex)
+         (##deconstruct-call
+          ast-src
+          3
+          (lambda (source-src flags-src)
+            (list "/"
+                  (##source-strip source-src)
+                  "/"
+                  (##source-strip flags-src)))))
+
+        ((six.template)
+         ;; (six.template text expr text ... text)
+         (##deconstruct-call
+          ast-src
+          -1
+          (lambda parts-src
+            (let loop ((parts parts-src) (text? #t) (rev-out '("`")))
+              (cond ((null? parts)
+                     (reverse (cons "`" rev-out)))
+                    (text?
+                     (loop (cdr parts) #f (cons (##source-strip (car parts)) rev-out)))
+                    (else
+                     (loop (cdr parts) #t
+                           (cons (list "${" (cvt (car parts)) "}") rev-out))))))))
+
+        ((six.object)
+         (##deconstruct-call
+          ast-src
+          -1
+          (lambda entries-src
+            (list "{"
+                  (comma-separated (map object-entry entries-src))
+                  "}"))))
+
+        ((six.arrow-function six.async-arrow-function)
+         (##deconstruct-call
+          ast-src
+          3
+          (lambda (params-src body-src)
+            (let ((body (##source-strip body-src)))
+              (list (if (eq? (##source-strip (car ast)) 'six.async-arrow-function)
+                        "async ("
+                        "(")
+                    (comma-separated (map cvt (arrow-parameters params-src)))
+                    ") => "
+                    (case (and (pair? body) (##source-strip (car body)))
+                      ((six.compound)
+                       (js-statement cctx body-src))
+                      ((six.object)
+                       (list "(" (cvt body-src) ")"))
+                      (else
+                       (infix body-src 1 inner-op))))))))
+
         ((six.procedure)
          (##deconstruct-call
           ast-src
@@ -711,6 +851,37 @@
 
         (else
          (unsupported ast-src)))))
+
+  ;; the parameters of an arrow function: an identifier, a "," expression
+  ;; of them, or (six.params) for none
+  (define (arrow-parameters params-src)
+    (let ((params (##source-strip params-src)))
+      (if (pair? params)
+          (case (##source-strip (car params))
+            ((six.params)
+             '())
+            ((|six.x,y|)
+             (append (arrow-parameters (cadr params))
+                     (arrow-parameters (caddr params))))
+            (else
+             (list params-src)))
+          (list params-src))))
+
+  ;; (six.property key value), (six.computed-property key value) or a spread
+  (define (object-entry entry-src)
+    (let* ((entry (##source-strip entry-src))
+           (head (##source-strip (car entry))))
+      (case head
+        ((six.property)
+         (let* ((key (##source-strip (cadr entry)))
+                (name (if (eq? (##source-strip (car key)) 'six.identifier)
+                          (symbol->string (##source-strip (cadr key)))
+                          (cvt (cadr entry)))))
+           (list name ": " (cvt (caddr entry)))))
+        ((six.computed-property)
+         (list "[" (cvt (cadr entry)) "]: " (cvt (caddr entry))))
+        (else
+         (cvt entry-src)))))
 
   (define (cvt ast-src)
     ;; pretend wrapped in infinitely low precedence operator to prevent
