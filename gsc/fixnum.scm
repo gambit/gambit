@@ -1258,6 +1258,7 @@ univ-emit-indent
 univ-emit-local-var
 univ-emit-make-array
 univ-emit-map
+univ-emit-min
 univ-emit-move-array-to-array
 univ-emit-new-array
 univ-emit-not
@@ -1266,6 +1267,7 @@ univ-emit-obj*
 univ-emit-or
 univ-emit-parens
 univ-emit-parens-php
+univ-emit-parens-when-integer
 univ-emit-pop
 univ-emit-popcount!
 univ-emit-prefix
