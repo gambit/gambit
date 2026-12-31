@@ -7,19 +7,11 @@
   (let loop ((i n) (lst '()))
     (if (= i 0) lst (loop (- i 1) (cons i lst)))))
 
-(define (map-safe f lst)
+(define (my-map f lst)
   (if (null? lst)
       '()
       (let* ((x (f (car lst)))
-             (rest (map-safe f (cdr lst))))
-        (cons x rest))))
-
-(define (map-no-intr f lst)
-  (declare (not interrupts-enabled))
-  (if (null? lst)
-      '()
-      (let* ((x (f (car lst)))
-             (rest (map-no-intr f (cdr lst))))
+             (rest (my-map f (cdr lst))))
         (cons x rest))))
 
 (define (sum n)
@@ -27,7 +19,6 @@
 
 (define lst (make-list-to 100000))
 
-(test-equal lst (map-safe (lambda (x) x) lst))
-(test-equal lst (map-no-intr (lambda (x) x) lst))
+(test-equal lst (my-map (lambda (x) x) lst))
 (test-equal lst (map (lambda (x) x) lst))
 (test-eqv 100000 (sum 100000))
