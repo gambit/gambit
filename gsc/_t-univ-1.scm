@@ -2957,6 +2957,12 @@
                                   poll?
                                   (and
 
+                                   ;; a return (nb-args is #f) must go
+                                   ;; through the trampoline, otherwise the
+                                   ;; returns of a deep recursion nest and
+                                   ;; overflow the stack of the host
+                                   nb-args
+
                                    (univ-compactness>=? ctx 7)
 
                                    ;; avoid call optimization on globals
