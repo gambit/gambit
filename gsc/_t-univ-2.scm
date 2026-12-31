@@ -2202,8 +2202,8 @@
                           'slots
                           (^array-index
                            (^field 'slots obj)
-                           (^int 0)))
-                         (^int 1))
+                           (^int univ-structure-type-slot)))
+                         (^int univ-structure-id-slot))
                         (^obj (string->symbol "##type-5-A7AB629D-EAB0-422F-8005-08B2282E04FC"))))
                  (^ "var result = Object();"
                     (^array-index
