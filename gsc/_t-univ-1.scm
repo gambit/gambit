@@ -1062,6 +1062,22 @@
      (compiler-internal-error
       "univ-emit->>>, unknown target"))))
 
+(define (univ-emit-min ctx expr1 expr2)
+  (case (target-name (ctx-target ctx))
+
+    ((js java)
+     (^ "Math.min(" expr1 "," expr2 ")"))
+
+    ((php python go)
+     (^ "min(" expr1 "," expr2 ")"))
+
+    ((ruby)
+     (^ "[" expr1 "," expr2 "].min"))
+
+    (else
+     (compiler-internal-error
+      "univ-emit-min, unknown target"))))
+
 (define (univ-emit-bitnot ctx expr)
   (case (target-name (ctx-target ctx))
 

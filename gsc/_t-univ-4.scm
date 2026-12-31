@@ -704,22 +704,27 @@
                  (^<< (^fixnum-unbox arg1) (^fixnum-unbox arg2))))))))
 
 ;; TODO: Use a single expression
-;; TODO: Maybe test -(univ-word-bits - univ-tag-bits) <= arg2 <= univ-word-bits - univ-tag-bits
 (univ-define-prim "##fxarithmetic-shift?" #f
   (make-translated-operand-generator
    (lambda (ctx return arg1 arg2)
      (^if (^< (^fixnum-unbox arg2) (^int 0))
 
-          (return (^fixnum-box (^>> (^fixnum-unbox arg1)
-                                    (^- (^fixnum-unbox arg2)))))
+          (return
+           (^fixnum-box (^>> (^fixnum-unbox arg1)
+                             (^min (^- (^fixnum-unbox arg2))
+                                   (^int (- univ-word-bits univ-tag-bits))))))
 
-          (^ (^assign (^rts-field-use 'inttemp1)
+          (^ (^assign (^rts-field-use 'inttemp2)
+                      (^min (^fixnum-unbox arg2)
+                            (^int (- univ-word-bits univ-tag-bits))))
+             (^assign (^rts-field-use 'inttemp1)
                       (univ-wrap ctx (^<< (^fixnum-unbox arg1)
-                                          (^fixnum-unbox arg2))))
+                                          (^rts-field-use 'inttemp2))))
              (return
               (^if-expr 'scmobj
                         (^= (^fixnum-unbox arg1)
-                            (^>> (^rts-field-use 'inttemp1) (^fixnum-unbox arg2)))
+                            (^>> (^rts-field-use 'inttemp1)
+                                 (^rts-field-use 'inttemp2)))
                         (^fixnum-box (^rts-field-use 'inttemp1))
                         (^obj #f))))))))
 
