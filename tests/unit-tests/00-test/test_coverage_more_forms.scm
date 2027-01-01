@@ -48,3 +48,16 @@
  3
  (let-values (((a b) (values 1 2)))
    (+ a b)))
+
+;; Dotted formals are bindings, not calls.  Walk the initializer and body.
+(test-equal
+ '(3 4 5)
+ (let ()
+   (define-values (first . rest) (values (abs -3) 4 5))
+   (cons first rest)))
+
+(test-equal
+ 6
+ (let ()
+   (define (add x . xs) (+ x (car xs)))
+   (add 2 4)))

@@ -1,0 +1,33 @@
+(include "#.scm")
+
+(test-assert (pair? (system-type)))
+(test-assert (symbol? (car (system-type))))
+(test-assert (positive? (string-length (system-type-string))))
+(test-assert (string? (host-name)))
+(test-assert (real? (real-time)))
+(test-assert (>= (cpu-time) 0))
+(test-error wrong-number-of-arguments-exception? (real-time 0))
+(test-error wrong-number-of-arguments-exception? (cpu-time 0))
+
+(define (caught thunk)
+  (with-exception-catcher (lambda (e) e) thunk))
+
+(let* ((name "GAMBIT_UNIT_TEST_MISSING_ENVIRONMENT_VARIABLE")
+       (old (getenv name #f)))
+  (dynamic-wind
+   (lambda () (setenv name))
+   (lambda ()
+     (test-eq 'fallback (getenv name 'fallback))
+     (let ((e (caught (lambda () (getenv name)))))
+       (test-assert (unbound-os-environment-variable-exception? e))
+       (test-eq getenv (unbound-os-environment-variable-exception-procedure e))
+       (test-equal (list name)
+                   (unbound-os-environment-variable-exception-arguments e))))
+   (lambda () (if old (setenv name old) (setenv name)))))
+
+(let* ((id 99999999)
+       (e (caught (lambda () (serial-number->object id)))))
+  (test-assert (unbound-serial-number-exception? e))
+  (test-eq serial-number->object (unbound-serial-number-exception-procedure e))
+  (test-equal (list id) (unbound-serial-number-exception-arguments e))
+  (test-eq 'absent (serial-number->object id 'absent)))
