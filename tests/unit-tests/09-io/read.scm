@@ -24,6 +24,22 @@
 
 (test-equal #(1 2 3) (with-input-from-string "#(1 2 3)" (lambda () (read))))
 
+(test-equal #u8() (call-with-input-string "#u8\"\"" read))
+(test-equal #u8(102 111 111) (call-with-input-string "#u8\"foo\"" read))
+(test-equal #u8(233 0 255 65)
+            (call-with-input-string "#u8\"é\\x00;\\xff;A\"" read))
+(test-equal '(#u8(10 34 92) a #u8(255))
+            (call-with-input-string "(#u8\"\\n\\\"\\\\\"a #u8(255))" read))
+
+(for-each
+ (lambda (str)
+   (test-assert
+    (read-error?
+     (with-exception-catcher
+      (lambda (exn) exn)
+      (lambda () (call-with-input-string str read))))))
+ '("#u8\"Ā\"" "#u8\"\\x100;\"" "#u8\"abc" "#u16\"a\"" "#s8\"a\""))
+
 (test-equal '(1 2 . 3) (with-input-from-string "(1 2 . 3)" (lambda () (read))))
 
 (test-equal '() (with-input-from-string "()" (lambda () (read))))
