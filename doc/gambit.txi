@@ -17966,6 +17966,12 @@ The elements of the integer homogeneous vectors must be exact integers
 fitting in the given precision.  The elements of the floating point
 homogeneous vectors must be inexact reals.
 
+An unsigned 8-bit vector can also be written as @samp{#u8} followed
+immediately by a string literal.  Each character after escape processing
+specifies one byte.  Its character code must be in the range 0 to 255.
+For example, @samp{#u8"foo"} denotes @samp{#u8(102 111 111)} and
+@samp{#u8"\x00;\xff;"} denotes @samp{#u8(0 255)}.
+
 @node Special #! syntax, Multiline comment syntax, Homogeneous vector syntax, Lexical syntax and readtables
 @section Special @code{#!} syntax
 

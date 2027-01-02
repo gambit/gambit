@@ -13717,14 +13717,34 @@
 
           (let ()
 
+            (define (build-byte-string re)
+              (let* ((str (##build-escaped-string-up-to re #\"))
+                     (n (string-length str))
+                     (bytes (make-u8vect n)))
+                (let loop ((i 0))
+                  (if (= i n)
+                      (macro-readenv-wrap re bytes)
+                      (let ((b (char->integer (string-ref str i))))
+                        (if (<= b 255)
+                            (begin
+                              (u8vect-set! bytes i b)
+                              (loop (+ i 1)))
+                            (begin
+                              (##raise-datum-parsing-exception
+                               'character-out-of-range re)
+                              (macro-readenv-filepos-set! re old-pos)
+                              (##read-datum-or-label-or-none-or-dot re))))))))
+
             (define (build-vect re kind)
               (let ((c (macro-read-next-char-or-eof re)))
-                (if (eqv? c #\()
-                    (macro-readenv-wrap re (##build-vector re kind start-pos #\)))
-                    (begin
-                      (##raise-datum-parsing-exception 'open-paren-expected re)
-                      (macro-readenv-filepos-set! re old-pos) ;; restore pos
-                      (##read-datum-or-label-or-none-or-dot re))))) ;; skip error
+                (cond ((eqv? c #\()
+                       (macro-readenv-wrap re (##build-vector re kind start-pos #\))))
+                      ((and (eq? kind 'u8vector) (eqv? c #\"))
+                       (build-byte-string re))
+                      (else
+                       (##raise-datum-parsing-exception 'open-paren-expected re)
+                       (macro-readenv-filepos-set! re old-pos) ;; restore pos
+                       (##read-datum-or-label-or-none-or-dot re))))) ;; skip error
 
             (define (deserialize re implode)
               (let ((c (macro-read-next-char-or-eof re)))
